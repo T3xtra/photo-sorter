@@ -892,3 +892,36 @@ Codesigning-Durchsetzung), daher wurde die Änderung gezielt auf den
 package`/`make package-all` als auch der `osx-x64`/`osx-arm64`-Matrix-Zweig
 von `.github/workflows/release.yml` rufen dasselbe Skript auf und profitieren
 automatisch, ohne dass die Workflow-Datei selbst geändert werden musste.
+
+## 33. Keine Apple-Notarisierung: "Apple kann nicht prüfen..."-Warnung bewusst hingenommen, nicht behoben
+
+Nach Punkt 32 (Ad-hoc-Signatur behebt den harten "beschädigt"-Fehler) bleibt
+für aus GitHub heruntergeladene macOS-Pakete weiterhin die Gatekeeper-Meldung
+"Apple kann nicht prüfen, ob diese App schädliche Software enthält" - der
+Nutzer hat ausdrücklich bestätigt, das lieber zu dokumentieren als zu
+beheben, statt eine echte Signierung/Notarisierung einzurichten.
+
+**Warum das kein Bug ist, den man wegprogrammieren kann:** Jede Datei, die
+über einen Browser (oder allgemein "aus dem Internet") heruntergeladen
+wird, bekommt von macOS das `com.apple.quarantine`-Flag gesetzt - lokal
+gebaute Pakete haben das nie, laufen deshalb beim Entwickler anstandslos
+(siehe Nutzerbeobachtung, die zu dieser Untersuchung führte). Eine
+Ad-hoc-Signatur (`codesign -s -`, kostenlos, Punkt 32) verhindert zwar den
+strukturellen Siegel-Defekt, ersetzt aber keine echte, von Apple bestätigte
+Signatur - dafür wäre eine kostenpflichtige Apple-Developer-Program-
+Mitgliedschaft (99 USD/Jahr), ein Developer-ID-Zertifikat und eine
+Einreichung bei Apples Notarisierungsdienst nötig. Ohne das zeigt **jede**
+unsignierte/nicht-notarisierte macOS-App aus dem Internet diese Warnung -
+kein PhotoSorter-spezifisches Problem und rein durch Paketierungs-Tricks
+nicht zu umgehen.
+
+**Entscheidung:** Bewusst keine Notarisierung eingerichtet (würde ein
+Apple-Developer-Konto samt Zertifikat erfordern, das nicht existiert und
+nicht durch mich beschafft werden kann). Stattdessen in `README.md`
+dokumentiert: Rechtsklick → "Öffnen", ggf. zusätzlich Systemeinstellungen →
+Datenschutz & Sicherheit → "Trotzdem öffnen" für neuere macOS-Versionen.
+Sollte sich das ändern (z. B. Netlogix richtet ein Developer-Konto ein),
+wären die nötigen CI-Schritte: Zertifikat als GitHub-Secret hinterlegen,
+`codesign` mit echter Developer-ID statt `-s -`, anschließend
+`xcrun notarytool submit ... --wait` und `xcrun stapler staple` im
+`package`-Job für `osx-x64`/`osx-arm64` ergänzen.
