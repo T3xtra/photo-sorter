@@ -16,7 +16,7 @@ public sealed class HotkeyBindingViewModelTests
         var hotkeyService = new HotkeyService(new FakeSettingsService());
         var sut = CreateSut(hotkeyService);
 
-        Assert.Equal(new HotkeyChord("Down"), sut.Chord);
+        Assert.Equal(new HotkeyChord("D"), sut.Chord);
     }
 
     [Fact]
@@ -43,7 +43,7 @@ public sealed class HotkeyBindingViewModelTests
 
         sut.ApplyCapturedChord(new HotkeyChord("Left")); // already SortLeft
 
-        Assert.Equal(new HotkeyChord("Down"), sut.Chord); // unchanged
+        Assert.Equal(new HotkeyChord("D"), sut.Chord); // unchanged
         Assert.True(sut.IsCapturing); // capture stays open so the user can try another key
         Assert.NotNull(sut.ConflictMessage);
         Assert.True(sut.HasConflict);
@@ -56,9 +56,9 @@ public sealed class HotkeyBindingViewModelTests
         var hotkeyService = new HotkeyService(new FakeSettingsService());
         var sut = CreateSut(hotkeyService, HotkeyAction.NextImage);
 
-        sut.ApplyCapturedChord(new HotkeyChord("Down"));
+        sut.ApplyCapturedChord(new HotkeyChord("D"));
 
-        Assert.Equal(new HotkeyChord("Down"), sut.Chord);
+        Assert.Equal(new HotkeyChord("D"), sut.Chord);
         Assert.Null(sut.ConflictMessage);
     }
 
@@ -86,7 +86,7 @@ public sealed class HotkeyBindingViewModelTests
 
         sut.RefreshFromService();
 
-        Assert.Equal(new HotkeyChord("Down"), sut.Chord);
+        Assert.Equal(new HotkeyChord("D"), sut.Chord);
         Assert.False(sut.IsCapturing);
         Assert.Null(sut.ConflictMessage);
     }

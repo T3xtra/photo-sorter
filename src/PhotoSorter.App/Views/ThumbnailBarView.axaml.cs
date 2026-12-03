@@ -49,10 +49,10 @@ public partial class ThumbnailBarView : UserControl
             return;
         }
 
-        // Deferred: the ItemsControl needs a layout pass to realize the container for a
-        // just-added/just-selected item before it can be scrolled into view.
+        // Deferred so a just-added item is part of the layout first. ScrollIntoView (unlike
+        // BringIntoView on a container) also works for items the virtualizing panel hasn't realized.
         Dispatcher.UIThread.Post(
-            () => ThumbnailItemsControl.ContainerFromItem(selected)?.BringIntoView(),
+            () => ThumbnailItemsControl.ScrollIntoView(selected),
             DispatcherPriority.Background);
     }
 }

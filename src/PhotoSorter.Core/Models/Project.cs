@@ -28,6 +28,10 @@ public sealed class Project
 
     public TargetFolder? RightTarget { get; internal set; }
 
+    public TargetFolder? UpTarget { get; internal set; }
+
+    public TargetFolder? DownTarget { get; internal set; }
+
     /// <summary>Decisions in the order they were made (append-only during sorting, popped by Undo in Phase 9).</summary>
     public IReadOnlyList<SortDecision> Decisions => _decisions;
 
@@ -39,6 +43,35 @@ public sealed class Project
     public int OpenCount => Images.Count - _decisions.Count;
 
     public bool IsDecided(ImageFile image) => _decidedImages.Contains(image);
+
+    /// <summary>Generic accessor for the four sort directions, used where target-folder logic needs to stay direction-agnostic (e.g. building the target lookup for <see cref="Services.Abstractions.IFileMoveService.ApplyAsync"/>).</summary>
+    public TargetFolder? GetTarget(SortAction direction) => direction switch
+    {
+        SortAction.Left => LeftTarget,
+        SortAction.Right => RightTarget,
+        SortAction.Up => UpTarget,
+        SortAction.Down => DownTarget,
+        _ => null,
+    };
+
+    internal void SetTarget(SortAction direction, TargetFolder target)
+    {
+        switch (direction)
+        {
+            case SortAction.Left:
+                LeftTarget = target;
+                break;
+            case SortAction.Right:
+                RightTarget = target;
+                break;
+            case SortAction.Up:
+                UpTarget = target;
+                break;
+            case SortAction.Down:
+                DownTarget = target;
+                break;
+        }
+    }
 
     internal void Reset(IReadOnlyList<string> sourceFolders, IReadOnlyList<ImageFile> images)
     {

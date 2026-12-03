@@ -16,14 +16,15 @@
             <ItemsControl x:Name="ThumbnailItemsControl" ItemsSource="{Binding Thumbnails}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
-                        <StackPanel Orientation="Horizontal" Spacing="4" />
+                        <!-- Virtualized: only thumbnails in view get containers, so large folders stay cheap to lay out. -->
+                        <VirtualizingStackPanel Orientation="Horizontal" />
                     </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:ThumbnailItemViewModel">
                         <Button Command="{Binding SelectCommand}"
                                 Padding="0"
-                                Margin="2"
+                                Margin="4,2"
                                 Background="Transparent">
                             <Border BorderThickness="3"
                                     BorderBrush="{Binding IsCurrent, Converter={x:Static converters:CurrentThumbnailBorderBrushConverter.Instance}}">

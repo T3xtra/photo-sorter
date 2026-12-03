@@ -1,7 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:PhotoSorter.Core.ViewModels"
-             xmlns:converters="using:PhotoSorter.App.Converters"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d" d:DesignWidth="1280" d:DesignHeight="600"
@@ -17,15 +16,16 @@
         -->
         <Border Name="SwipeContainer"
                 Opacity="{Binding SwipeOpacity}"
-                RenderTransformOrigin="0.5,0.5">
+                RenderTransformOrigin="50%,50%">
             <Border.RenderTransform>
                 <TransformGroup>
-                    <TranslateTransform X="{Binding SwipeOffsetX}">
+                    <TranslateTransform X="{Binding SwipeOffsetX}" Y="{Binding SwipeOffsetY}">
                         <TranslateTransform.Transitions>
                             <Transitions>
                                 <!-- CubicEaseOut (Roadmap Phase 17: Animationen optimieren): the swipe starts
                                      fast and settles gently, reading as more deliberate than a linear slide. -->
                                 <DoubleTransition Property="X" Duration="0:0:0.15" Easing="CubicEaseOut" />
+                                <DoubleTransition Property="Y" Duration="0:0:0.15" Easing="CubicEaseOut" />
                             </Transitions>
                         </TranslateTransform.Transitions>
                     </TranslateTransform>
@@ -44,15 +44,20 @@
                 </Transitions>
             </Border.Transitions>
 
+            <!-- Always laid out "fit to window"; manual zoom is purely the render transform below,
+                 so the image never gets clipped by layout. Source is set from code-behind: the
+                 bitmap is decoded off the UI thread at screen size (see ImageViewerView.axaml.cs). -->
+            <!-- Origins as percentages: Avalonia reads "0.5,0.5" as an absolute point (half a
+                 pixel from the top-left corner), which made zoom and swipe rotation pivot there. -->
             <Image Name="DisplayedImage"
-                   Source="{Binding CurrentImageBytes, Converter={x:Static converters:PngBytesToBitmapConverter.Instance}}"
-                   Stretch="{Binding ZoomMode, Converter={x:Static converters:ZoomModeToStretchConverter.Instance}}"
+                   Stretch="Uniform"
                    HorizontalAlignment="Center"
                    VerticalAlignment="Center"
-                   RenderTransformOrigin="0.5,0.5">
+                   RenderTransformOrigin="50%,50%">
                 <Image.RenderTransform>
                     <TransformGroup>
-                        <ScaleTransform ScaleX="{Binding ZoomFactor}" ScaleY="{Binding ZoomFactor}" />
+                        <!-- Set from code-behind: ZoomFactor (native-pixel scale) divided by the fit scale. -->
+                        <ScaleTransform />
                         <TranslateTransform X="{Binding PanOffsetX}" Y="{Binding PanOffsetY}" />
                     </TransformGroup>
                 </Image.RenderTransform>

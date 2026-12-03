@@ -140,4 +140,42 @@ public sealed class ImageViewerZoomTests
 
         Assert.Equal(ZoomMode.FitToWindow, sut.ZoomMode);
     }
+
+    [Fact]
+    public void ApplyZoomDelta_FromFitToWindow_WithoutDisplayScaleHint_UsesNativeSizeAsBaseline()
+    {
+        // Existing/default behavior (no hint supplied, e.g. any caller besides the wheel handler).
+        var sut = CreateSut();
+
+        sut.ApplyZoomDelta(1);
+
+        Assert.Equal(1.1, sut.ZoomFactor, precision: 10);
+    }
+
+    [Fact]
+    public void ApplyZoomDelta_FromFitToWindow_WithDisplayScaleHint_ContinuesFromThatScaleInstead()
+    {
+        // Roadmap fix: without the hint this would jump straight to ~110% of native size even
+        // though the image was previously shown much smaller (fit to window) - the hint keeps
+        // the transition visually continuous instead of jumping.
+        var sut = CreateSut();
+
+        sut.ApplyZoomDelta(1, currentDisplayScale: 0.2);
+
+        Assert.Equal(0.22, sut.ZoomFactor, precision: 10);
+    }
+
+    [Fact]
+    public void ApplyZoomDelta_WhileAlreadyManual_IgnoresDisplayScaleHint()
+    {
+        // Once already zoomed in manually, the current ZoomFactor is the correct baseline - a
+        // hint (which only makes sense for the FitToWindow -> Manual transition) must not override it.
+        var sut = CreateSut();
+        sut.ApplyZoomDelta(1); // now Manual, ZoomFactor == 1.1
+        var afterFirstZoom = sut.ZoomFactor;
+
+        sut.ApplyZoomDelta(1, currentDisplayScale: 0.2);
+
+        Assert.Equal(afterFirstZoom * 1.1, sut.ZoomFactor, precision: 10);
+    }
 }

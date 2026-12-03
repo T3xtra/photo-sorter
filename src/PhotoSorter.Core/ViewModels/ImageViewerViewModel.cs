@@ -44,6 +44,9 @@ public sealed partial class ImageViewerViewModel : ViewModelBase
 
     private CancellationTokenSource? _loadCancellation;
 
+    private bool _sortInProgress;
+
+    /// <summary>Encoded (JPEG/PNG/...) bytes of the current image; the View decodes them off the UI thread.</summary>
     [ObservableProperty]
     private byte[]? _currentImageBytes;
 
@@ -60,11 +63,24 @@ public sealed partial class ImageViewerViewModel : ViewModelBase
     public bool HasImageLoadError => ImageLoadErrorMessage is not null;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DisplayedZoom))]
     private ZoomMode _zoomMode = ZoomMode.FitToWindow;
 
     /// <summary>Scale applied on top of native (100 %) size while <see cref="ZoomMode"/> is <see cref="ViewModels.ZoomMode.Manual"/>.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DisplayedZoom))]
     private double _zoomFactor = 1.0;
+
+    /// <summary>
+    /// Native-pixel scale at which the current image fits the window. Only the View knows the
+    /// layout, so it reports this whenever the image or the viewport size changes.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DisplayedZoom))]
+    private double _fitScale = 1.0;
+
+    /// <summary>The scale actually on screen (1.0 = 100 %, native pixels), in either zoom mode.</summary>
+    public double DisplayedZoom => ZoomMode == ZoomMode.Manual ? ZoomFactor : FitScale;
 
     [ObservableProperty]
     private double _panOffsetX;
@@ -72,9 +88,13 @@ public sealed partial class ImageViewerViewModel : ViewModelBase
     [ObservableProperty]
     private double _panOffsetY;
 
-    /// <summary>Horizontal swipe-out offset while sorting ("Beim Sortieren: Bild gleitet ... aus dem Fenster").</summary>
+    /// <summary>Horizontal swipe-out offset while sorting left/right ("Beim Sortieren: Bild gleitet ... aus dem Fenster").</summary>
     [ObservableProperty]
     private double _swipeOffsetX;
+
+    /// <summary>Vertical swipe-out offset while sorting up/down.</summary>
+    [ObservableProperty]
+    private double _swipeOffsetY;
 
     /// <summary>Slight rotation during the swipe-out (UI-Design.md: "mit leichter Rotation").</summary>
     [ObservableProperty]
@@ -139,6 +159,14 @@ public sealed partial class ImageViewerViewModel : ViewModelBase
     [RelayCommand(CanExecute = nameof(HasCurrentImage))]
     private Task SortRight() => AnimateAndRecordAsync(SortAction.Right);
 
+    /// <summary>Sorts the current image to the top target and advances.</summary>
+    [RelayCommand(CanExecute = nameof(HasCurrentImage))]
+    private Task SortUp() => AnimateAndRecordAsync(SortAction.Up);
+
+    /// <summary>Sorts the current image to the bottom target and advances.</summary>
+    [RelayCommand(CanExecute = nameof(HasCurrentImage))]
+    private Task SortDown() => AnimateAndRecordAsync(SortAction.Down);
+
     /// <summary>Moves on without deciding ("überspringen"). Not animated - only sort actions swipe (SoftwareDesign.md).</summary>
     [RelayCommand(CanExecute = nameof(CanGoToNext))]
     private void Skip() => _projectService.MoveNext();
@@ -155,11 +183,41 @@ public sealed partial class ImageViewerViewModel : ViewModelBase
     /// </summary>
     private async Task AnimateAndRecordAsync(SortAction action)
     {
+        // Presses during the swipe would otherwise each record a decision for images the user
+        // never saw, and stack overlapping animations.
+        if (_sortInProgress)
+        {
+            return;
+        }
+
+        _sortInProgress = true;
+        try
+        {
+            await AnimateAndRecordCoreAsync(action);
+        }
+        finally
+        {
+            _sortInProgress = false;
+        }
+    }
+
+    private async Task AnimateAndRecordCoreAsync(SortAction action)
+    {
         if (AnimationsEnabled)
         {
-            var direction = action == SortAction.Left ? -1 : 1;
-            SwipeOffsetX = direction * SwipeDistance;
-            SwipeRotationAngle = direction * SwipeRotationDegrees;
+            var (xSign, ySign) = action switch
+            {
+                SortAction.Left => (-1, 0),
+                SortAction.Right => (1, 0),
+                SortAction.Up => (0, -1),
+                SortAction.Down => (0, 1),
+                _ => (0, 0),
+            };
+
+            SwipeOffsetX = xSign * SwipeDistance;
+            SwipeOffsetY = ySign * SwipeDistance;
+            // Rotation reads naturally for a horizontal flick gesture; a vertical swipe stays upright.
+            SwipeRotationAngle = xSign * SwipeRotationDegrees;
             SwipeOpacity = 0;
 
             await Task.Delay(SwipeAnimationDuration);
@@ -168,15 +226,25 @@ public sealed partial class ImageViewerViewModel : ViewModelBase
         _projectService.RecordDecision(action);
 
         SwipeOffsetX = 0;
+        SwipeOffsetY = 0;
         SwipeRotationAngle = 0;
         SwipeOpacity = 1;
     }
 
-    /// <summary>Applies one mouse-wheel zoom step. Positive delta zooms in, negative zooms out.</summary>
-    public void ApplyZoomDelta(double wheelDelta)
+    /// <summary>
+    /// Applies one mouse-wheel zoom step. Positive delta zooms in, negative zooms out.
+    /// </summary>
+    /// <param name="currentDisplayScale">
+    /// While still in <see cref="ViewModels.ZoomMode.FitToWindow"/>, the View passes the scale
+    /// the image is actually being displayed at right now (native-pixel-size fraction), so the
+    /// transition into <see cref="ViewModels.ZoomMode.Manual"/> continues from that same visual
+    /// size instead of jumping to native 100% first. Without a hint (e.g. existing tests calling
+    /// this with one argument, or once already in Manual mode) the behavior is unchanged.
+    /// </param>
+    public void ApplyZoomDelta(double wheelDelta, double? currentDisplayScale = null)
     {
         var stepFactor = wheelDelta > 0 ? ZoomStep : 1 / ZoomStep;
-        var baseline = ZoomMode == ZoomMode.Manual ? ZoomFactor : 1.0;
+        var baseline = ZoomMode == ZoomMode.Manual ? ZoomFactor : (currentDisplayScale ?? 1.0);
 
         ZoomFactor = Math.Clamp(baseline * stepFactor, MinZoom, MaxZoom);
         ZoomMode = ZoomMode.Manual;
@@ -224,6 +292,8 @@ public sealed partial class ImageViewerViewModel : ViewModelBase
         PreviousImageCommand.NotifyCanExecuteChanged();
         SortLeftCommand.NotifyCanExecuteChanged();
         SortRightCommand.NotifyCanExecuteChanged();
+        SortUpCommand.NotifyCanExecuteChanged();
+        SortDownCommand.NotifyCanExecuteChanged();
         SkipCommand.NotifyCanExecuteChanged();
         ResetZoomAndPan();
 
@@ -246,13 +316,19 @@ public sealed partial class ImageViewerViewModel : ViewModelBase
             return;
         }
 
-        var firstIndex = Math.Max(0, index - PreloadRadius);
-        var lastIndex = Math.Min(images.Count - 1, index + PreloadRadius);
-
-        var paths = new List<string>(lastIndex - firstIndex + 1);
-        for (var i = firstIndex; i <= lastIndex; i++)
+        // Nearest first (current, next, previous, next+1, ...): the cache decodes in this order.
+        var paths = new List<string> { images[index].FullPath };
+        for (var distance = 1; distance <= PreloadRadius; distance++)
         {
-            paths.Add(images[i].FullPath);
+            if (index + distance < images.Count)
+            {
+                paths.Add(images[index + distance].FullPath);
+            }
+
+            if (index - distance >= 0)
+            {
+                paths.Add(images[index - distance].FullPath);
+            }
         }
 
         _imageCache.UpdateWindow(paths);

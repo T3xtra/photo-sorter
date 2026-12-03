@@ -21,6 +21,10 @@ public sealed class ProjectFileDto
 
     public TargetFolderDto? RightTarget { get; set; }
 
+    public TargetFolderDto? UpTarget { get; set; }
+
+    public TargetFolderDto? DownTarget { get; set; }
+
     public List<DecisionDto> Decisions { get; set; } = [];
 
     public int CurrentIndex { get; set; } = -1;

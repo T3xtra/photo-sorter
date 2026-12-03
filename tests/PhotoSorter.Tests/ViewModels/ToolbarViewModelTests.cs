@@ -193,7 +193,7 @@ public sealed class ToolbarViewModelTests
     {
         var projectService = new FakeProjectService();
         projectService.SetImages([MakeImage("a.jpg")]);
-        projectService.SetLeftTarget(TargetFolder.Trash());
+        projectService.SetTarget(SortAction.Left, TargetFolder.Trash());
         projectService.RecordDecision(SortAction.Left);
         var fileMoveService = new FakeFileMoveService();
         var sut = CreateSut(projectService: projectService, fileMoveService: fileMoveService);

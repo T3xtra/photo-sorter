@@ -1,8 +1,6 @@
 using System;
 using System.IO;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Formats.Jpeg;
-using SixLabors.ImageSharp.PixelFormats;
+using SkiaSharp;
 
 namespace PhotoSorter.Tests.Services;
 
@@ -17,15 +15,7 @@ internal static class MinimalTiffBuilder
     private const ushort TypeShort = 3;
     private const ushort TypeLong = 4;
 
-    public static byte[] CreateMinimalJpegBytes()
-    {
-        using var image = new Image<Rgba32>(1, 1);
-        image[0, 0] = new Rgba32(255, 0, 0, 255);
-
-        using var ms = new MemoryStream();
-        image.Save(ms, new JpegEncoder());
-        return ms.ToArray();
-    }
+    public static byte[] CreateMinimalJpegBytes() => TestImages.Encode(1, 1, SKEncodedImageFormat.Jpeg);
 
     public static byte[] BuildMinimalRawTiffWithEmbeddedJpegPreview(byte[] jpegBytes)
     {

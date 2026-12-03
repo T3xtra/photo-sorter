@@ -106,15 +106,9 @@ public sealed class FakeProjectService : IProjectService
         return true;
     }
 
-    public void SetLeftTarget(TargetFolder target)
+    public void SetTarget(SortAction direction, TargetFolder target)
     {
-        Current.LeftTarget = target;
-        TargetsChanged?.Invoke(this, EventArgs.Empty);
-    }
-
-    public void SetRightTarget(TargetFolder target)
-    {
-        Current.RightTarget = target;
+        Current.SetTarget(direction, target);
         TargetsChanged?.Invoke(this, EventArgs.Empty);
     }
 

@@ -31,4 +31,8 @@ public sealed class AppSettings
     public string? LastLeftTargetPath { get; set; }
 
     public string? LastRightTargetPath { get; set; }
+
+    public string? LastUpTargetPath { get; set; }
+
+    public string? LastDownTargetPath { get; set; }
 }

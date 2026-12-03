@@ -13,22 +13,22 @@ public sealed class FakeFileMoveService : IFileMoveService
 
     public IReadOnlyList<SortDecision>? LastDecisions { get; private set; }
 
-    public TargetFolder? LastLeftTarget { get; private set; }
+    public IReadOnlyDictionary<SortAction, TargetFolder?>? LastTargets { get; private set; }
 
-    public TargetFolder? LastRightTarget { get; private set; }
+    public TargetFolder? LastLeftTarget => LastTargets?.GetValueOrDefault(SortAction.Left);
+
+    public TargetFolder? LastRightTarget => LastTargets?.GetValueOrDefault(SortAction.Right);
 
     public int CallCount { get; private set; }
 
     public Task<FileMoveSummary> ApplyAsync(
         IReadOnlyList<SortDecision> decisions,
-        TargetFolder? leftTarget,
-        TargetFolder? rightTarget,
+        IReadOnlyDictionary<SortAction, TargetFolder?> targets,
         CancellationToken cancellationToken = default)
     {
         CallCount++;
         LastDecisions = decisions;
-        LastLeftTarget = leftTarget;
-        LastRightTarget = rightTarget;
+        LastTargets = targets;
         return Task.FromResult(Result);
     }
 }

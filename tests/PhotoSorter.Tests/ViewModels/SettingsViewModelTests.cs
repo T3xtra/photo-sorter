@@ -83,8 +83,8 @@ public sealed class SettingsViewModelTests
 
         sut.ResetHotkeysCommand.Execute(null);
 
-        Assert.Equal(new HotkeyChord("Down"), nextImageRow.Chord);
-        Assert.Equal(HotkeyAction.NextImage, hotkeys.Resolve(new HotkeyChord("Down")));
+        Assert.Equal(new HotkeyChord("D"), nextImageRow.Chord);
+        Assert.Equal(HotkeyAction.NextImage, hotkeys.Resolve(new HotkeyChord("D")));
     }
 
     [Fact]

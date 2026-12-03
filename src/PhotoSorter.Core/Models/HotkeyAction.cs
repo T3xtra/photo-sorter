@@ -9,6 +9,12 @@ public enum HotkeyAction
     /// <summary>Sort the current image to the right target (Phase 8).</summary>
     SortRight,
 
+    /// <summary>Sort the current image to the top target.</summary>
+    SortUp,
+
+    /// <summary>Sort the current image to the bottom target.</summary>
+    SortDown,
+
     PreviousImage,
 
     NextImage,

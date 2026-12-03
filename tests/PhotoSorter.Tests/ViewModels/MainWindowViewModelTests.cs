@@ -38,6 +38,27 @@ public sealed class MainWindowViewModelTests
     }
 
     [Fact]
+    public void WhileFittingToWindow_StatusBarShowsTheFitScale_NotOneHundredPercent()
+    {
+        var sut = CreateSut();
+
+        sut.ImageViewerViewModel.FitScale = 0.2; // a 6000 px wide photo fitted into a 1200 px wide window
+
+        Assert.Equal(20, sut.StatusBarViewModel.ZoomPercentage);
+    }
+
+    [Fact]
+    public void FirstWheelZoomFromFit_ContinuesFromTheFitScale()
+    {
+        var sut = CreateSut();
+        sut.ImageViewerViewModel.FitScale = 0.2;
+
+        sut.ImageViewerViewModel.ApplyZoomDelta(1, currentDisplayScale: 0.2);
+
+        Assert.Equal(22, sut.StatusBarViewModel.ZoomPercentage);
+    }
+
+    [Fact]
     public void ImageViewerZoomFactorChange_UpdatesStatusBarZoomPercentage()
     {
         var sut = CreateSut();

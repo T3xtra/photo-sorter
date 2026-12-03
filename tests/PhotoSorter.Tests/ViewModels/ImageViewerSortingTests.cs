@@ -65,6 +65,21 @@ public sealed class ImageViewerSortingTests
     }
 
     [Fact]
+    public async Task SecondSortPress_DuringSwipeAnimation_IsIgnored()
+    {
+        var (sut, project) = CreateSut(imageCount: 3, animationsEnabled: true);
+
+        var first = sut.SortLeftCommand.ExecuteAsync(null);
+        // Different command, same moment: would otherwise sort img1 without it ever being shown.
+        await sut.SortRightCommand.ExecuteAsync(null);
+        await first;
+
+        Assert.Equal(1, project.Current.LeftCount);
+        Assert.Equal(0, project.Current.RightCount);
+        Assert.Equal(1, project.CurrentIndex);
+    }
+
+    [Fact]
     public void SkipCommand_AdvancesWithoutRecordingADecision()
     {
         var (sut, project) = CreateSut();
@@ -163,5 +178,71 @@ public sealed class ImageViewerSortingTests
         Assert.True(sut.SwipeOffsetX > 0, "Expected the image to be mid-flight towards the right.");
 
         await executeTask;
+    }
+
+    [Fact]
+    public async Task SortUpCommand_RecordsUpDecision()
+    {
+        var (sut, project) = CreateSut();
+
+        await sut.SortUpCommand.ExecuteAsync(null);
+
+        Assert.Single(project.Current.Decisions);
+        Assert.Equal(SortAction.Up, project.Current.Decisions[0].Action);
+    }
+
+    [Fact]
+    public async Task SortDownCommand_RecordsDownDecision()
+    {
+        var (sut, project) = CreateSut();
+
+        await sut.SortDownCommand.ExecuteAsync(null);
+
+        Assert.Single(project.Current.Decisions);
+        Assert.Equal(SortAction.Down, project.Current.Decisions[0].Action);
+    }
+
+    [Fact]
+    public async Task SortUpCommand_WhenAnimationsEnabled_MovesOffscreenUpwardsWithoutRotationDuringTheAnimation()
+    {
+        var (sut, _) = CreateSut(animationsEnabled: true);
+
+        var executeTask = sut.SortUpCommand.ExecuteAsync(null);
+        await Task.Delay(30);
+
+        Assert.True(sut.SwipeOffsetY < 0, "Expected the image to be mid-flight upwards.");
+        Assert.Equal(0, sut.SwipeOffsetX);
+        Assert.Equal(0, sut.SwipeRotationAngle);
+
+        await executeTask;
+    }
+
+    [Fact]
+    public async Task SortDownCommand_WhenAnimationsEnabled_MovesOffscreenDownwardsWithoutRotationDuringTheAnimation()
+    {
+        var (sut, _) = CreateSut(animationsEnabled: true);
+
+        var executeTask = sut.SortDownCommand.ExecuteAsync(null);
+        await Task.Delay(30);
+
+        Assert.True(sut.SwipeOffsetY > 0, "Expected the image to be mid-flight downwards.");
+        Assert.Equal(0, sut.SwipeOffsetX);
+        Assert.Equal(0, sut.SwipeRotationAngle);
+
+        await executeTask;
+    }
+
+    [Fact]
+    public async Task SortUpCommand_WhenAnimationsEnabled_ResetsSwipeOffsetYAfterCompletion()
+    {
+        var (sut, project) = CreateSut(animationsEnabled: true);
+
+        await sut.SortUpCommand.ExecuteAsync(null);
+
+        Assert.Single(project.Current.Decisions);
+        Assert.Equal(0, sut.SwipeOffsetY);
+        Assert.Equal(0, sut.SwipeOffsetX);
+        Assert.Equal(0, sut.SwipeRotationAngle);
+        Assert.Equal(1, sut.SwipeOpacity);
     }
 }

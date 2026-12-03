@@ -5,13 +5,13 @@ using PhotoSorter.Core.Services.Abstractions;
 
 namespace PhotoSorter.Core.Services.Implementations;
 
-/// <summary>Dispatches to <see cref="RawThumbnailGenerator"/> for RAW files, <see cref="ImageSharpThumbnailGenerator"/> otherwise.</summary>
+/// <summary>Dispatches to <see cref="RawThumbnailGenerator"/> for RAW files, <see cref="StandardThumbnailGenerator"/> otherwise.</summary>
 public sealed class CompositeThumbnailGenerator : IThumbnailGenerator
 {
     private readonly RawThumbnailGenerator _rawGenerator;
-    private readonly ImageSharpThumbnailGenerator _standardGenerator;
+    private readonly StandardThumbnailGenerator _standardGenerator;
 
-    public CompositeThumbnailGenerator(RawThumbnailGenerator rawGenerator, ImageSharpThumbnailGenerator standardGenerator)
+    public CompositeThumbnailGenerator(RawThumbnailGenerator rawGenerator, StandardThumbnailGenerator standardGenerator)
     {
         _rawGenerator = rawGenerator;
         _standardGenerator = standardGenerator;

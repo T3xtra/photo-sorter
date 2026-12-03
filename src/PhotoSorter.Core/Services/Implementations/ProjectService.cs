@@ -117,15 +117,9 @@ public sealed class ProjectService : IProjectService
         return true;
     }
 
-    public void SetLeftTarget(TargetFolder target)
+    public void SetTarget(SortAction direction, TargetFolder target)
     {
-        Current.LeftTarget = target;
-        TargetsChanged?.Invoke(this, EventArgs.Empty);
-    }
-
-    public void SetRightTarget(TargetFolder target)
-    {
-        Current.RightTarget = target;
+        Current.SetTarget(direction, target);
         TargetsChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -137,6 +131,8 @@ public sealed class ProjectService : IProjectService
             ImagePaths = Current.Images.Select(i => i.FullPath).ToList(),
             LeftTarget = ToDto(Current.LeftTarget),
             RightTarget = ToDto(Current.RightTarget),
+            UpTarget = ToDto(Current.UpTarget),
+            DownTarget = ToDto(Current.DownTarget),
             Decisions = Current.Decisions.Select(d => new DecisionDto { ImagePath = d.Image.FullPath, Action = d.Action }).ToList(),
             CurrentIndex = CurrentIndex,
         };
@@ -168,6 +164,8 @@ public sealed class ProjectService : IProjectService
         Current.Reset(dto.SourceFolders, images);
         Current.LeftTarget = FromDto(dto.LeftTarget);
         Current.RightTarget = FromDto(dto.RightTarget);
+        Current.UpTarget = FromDto(dto.UpTarget);
+        Current.DownTarget = FromDto(dto.DownTarget);
 
         var imagesByPath = images.ToDictionary(i => i.FullPath);
         foreach (var decisionDto in dto.Decisions)

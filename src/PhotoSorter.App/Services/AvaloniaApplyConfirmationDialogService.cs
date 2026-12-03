@@ -20,7 +20,7 @@ public sealed class AvaloniaApplyConfirmationDialogService : IApplyConfirmationD
             return false;
         }
 
-        var viewModel = new ApplyConfirmationViewModel(summary.LeftCount, summary.RightCount, summary.SkippedCount);
+        var viewModel = new ApplyConfirmationViewModel(summary.SortedCount, summary.SkippedCount);
         var window = new ApplyConfirmationWindow(viewModel);
 
         var result = await window.ShowDialog<bool?>(owner);

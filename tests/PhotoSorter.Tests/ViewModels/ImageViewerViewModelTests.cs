@@ -5,7 +5,6 @@ using Microsoft.Extensions.Logging.Abstractions;
 using PhotoSorter.Core.Models;
 using PhotoSorter.Core.ViewModels;
 using PhotoSorter.Tests.TestDoubles;
-using SixLabors.ImageSharp;
 
 namespace PhotoSorter.Tests.ViewModels;
 
@@ -108,16 +107,17 @@ public sealed class ImageViewerViewModelTests
         sut.NextImageCommand.Execute(null);
         await Task.Delay(50);
 
-        // Radius 2 around index 1 (img1) spans img0..img3 (img4 is out of range on the right by one).
+        // Radius 2 around index 1 (img1) spans img0..img3, listed nearest-first so the cache
+        // decodes the current image before its neighbours.
         var lastWindow = cache.WindowUpdates[^1];
-        Assert.Equal(["/img0.jpg", "/img1.jpg", "/img2.jpg", "/img3.jpg"], lastWindow);
+        Assert.Equal(["/img1.jpg", "/img2.jpg", "/img0.jpg", "/img3.jpg"], lastWindow);
     }
 
     [Fact]
     public async Task ProjectChanged_WhenDecodingFails_SetsFriendlyErrorMessageInsteadOfCrashing()
     {
         var project = new FakeProjectService();
-        var cache = new FakeImageCache { ExceptionToThrow = new InvalidImageContentException("corrupt") };
+        var cache = new FakeImageCache { ExceptionToThrow = new System.IO.InvalidDataException("corrupt") };
         var sut = new ImageViewerViewModel(project, cache, new ImmediateUiDispatcher(), new FakeSettingsService(), NullLogger<ImageViewerViewModel>.Instance);
 
         project.SetImages([MakeImage("broken.jpg")]);
@@ -165,7 +165,7 @@ public sealed class ImageViewerViewModelTests
         var sut = new ImageViewerViewModel(project, cache, new ImmediateUiDispatcher(), new FakeSettingsService(), NullLogger<ImageViewerViewModel>.Instance);
 
         project.SetImages([MakeImage("broken.jpg"), MakeImage("ok.jpg")]);
-        cache.ExceptionToThrow = new UnknownImageFormatException("bad format");
+        cache.ExceptionToThrow = new System.IO.InvalidDataException("bad format");
         project.RaiseProjectChanged();
         await Task.Delay(50);
         Assert.True(sut.HasImageLoadError);

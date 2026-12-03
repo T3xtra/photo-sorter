@@ -14,13 +14,13 @@ Wo die Umsetzung bewusst davon abweicht oder sie konkretisiert, ist das in
 
 ## Voraussetzungen
 
-- .NET 8 SDK
+- .NET 10 SDK (siehe `global.json`)
 
 ## Bauen, testen, starten
 
 ```bash
 dotnet build                              # Debug-Build aller drei Projekte
-dotnet test                               # 191 Tests (xUnit)
+dotnet test                               # xUnit-Tests
 dotnet run --project src/PhotoSorter.App  # Anwendung starten
 ```
 

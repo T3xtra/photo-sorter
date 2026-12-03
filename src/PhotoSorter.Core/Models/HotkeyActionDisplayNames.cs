@@ -13,6 +13,8 @@ public static class HotkeyActionDisplayNames
     [
         (HotkeyAction.SortLeft, "Nach links sortieren"),
         (HotkeyAction.SortRight, "Nach rechts sortieren"),
+        (HotkeyAction.SortUp, "Nach oben sortieren"),
+        (HotkeyAction.SortDown, "Nach unten sortieren"),
         (HotkeyAction.PreviousImage, "Vorheriges Bild"),
         (HotkeyAction.NextImage, "Nächstes Bild"),
         (HotkeyAction.Skip, "Überspringen"),

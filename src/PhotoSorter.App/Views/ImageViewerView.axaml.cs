@@ -1,19 +1,46 @@
+using System;
+using System.Linq;
+using System.ComponentModel;
+using System.IO;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using PhotoSorter.Core.ViewModels;
+using SkiaSharp;
 
 namespace PhotoSorter.App.Views;
 
 public partial class ImageViewerView : UserControl
 {
+    /// <summary>Used when the screen can't be determined (e.g. before the window is shown): 4K width.</summary>
+    private const int FallbackDisplayPixelWidth = 3840;
+
     private Point? _panStartPointerPosition;
     private double _panStartOffsetX;
     private double _panStartOffsetY;
 
+    /// <summary>The zoom part of the image's RenderTransform (transforms get no generated name fields).</summary>
+    private readonly ScaleTransform _zoomScale;
+
+    private ImageViewerViewModel? _subscribedViewModel;
+    private Bitmap? _bitmap;
+    private bool _bitmapIsFullResolution;
+
+    /// <summary>Native pixel size of the current image, independent of the (possibly downscaled) displayed bitmap.</summary>
+    private PixelSize _imagePixelSize;
+
+    /// <summary>Incremented per decode request so a slower, superseded decode never replaces a newer one.</summary>
+    private int _decodeVersion;
+
     public ImageViewerView()
     {
         InitializeComponent();
+        _zoomScale = ((TransformGroup)DisplayedImage.RenderTransform!).Children.OfType<ScaleTransform>().Single();
+        DataContextChanged += OnDataContextChanged;
+        SizeChanged += (_, _) => ApplyZoom();
         PointerWheelChanged += OnPointerWheelChanged;
         PointerPressed += OnPointerPressed;
         PointerMoved += OnPointerMoved;
@@ -23,19 +50,228 @@ public partial class ImageViewerView : UserControl
 
     private ImageViewerViewModel? ViewModel => DataContext as ImageViewerViewModel;
 
+    private void OnDataContextChanged(object? sender, EventArgs e)
+    {
+        if (_subscribedViewModel is not null)
+        {
+            _subscribedViewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        }
+
+        _subscribedViewModel = ViewModel;
+
+        if (_subscribedViewModel is not null)
+        {
+            _subscribedViewModel.PropertyChanged += OnViewModelPropertyChanged;
+        }
+
+        ShowCurrentImage();
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        switch (e.PropertyName)
+        {
+            case nameof(ImageViewerViewModel.CurrentImageBytes):
+                ShowCurrentImage();
+                break;
+            case nameof(ImageViewerViewModel.ZoomFactor):
+                ApplyZoom();
+                break;
+            case nameof(ImageViewerViewModel.ZoomMode):
+                ApplyZoom();
+                if (ViewModel is { ZoomMode: ZoomMode.Manual, CurrentImageBytes: { } bytes } && !_bitmapIsFullResolution)
+                {
+                    // Zooming in needs native pixels; the screen-sized bitmap is swapped for a full one.
+                    _ = LoadBitmapAsync(bytes, fullResolution: true);
+                }
+
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Clears the previous image right away (so it doesn't flash back after the sort swipe) and
+    /// decodes the new one on the thread pool - never on the UI thread.
+    /// </summary>
+    private void ShowCurrentImage()
+    {
+        ReplaceBitmap(null);
+        _imagePixelSize = default;
+        ApplyZoom();
+
+        if (ViewModel?.CurrentImageBytes is { } bytes)
+        {
+            _ = LoadBitmapAsync(bytes, fullResolution: ViewModel.ZoomMode == ZoomMode.Manual);
+        }
+        else
+        {
+            _decodeVersion++;
+        }
+    }
+
+    private async Task LoadBitmapAsync(byte[] bytes, bool fullResolution)
+    {
+        var version = ++_decodeVersion;
+        var maxWidth = fullResolution ? int.MaxValue : DisplayPixelWidth();
+
+        Bitmap bitmap;
+        PixelSize imagePixelSize;
+        try
+        {
+            (bitmap, imagePixelSize) = await Task.Run(() => Decode(bytes, maxWidth));
+        }
+        catch (Exception)
+        {
+            // Core already validated the header (IImageDecoder) and reports unreadable files;
+            // content Skia still can't decode just leaves the canvas empty.
+            return;
+        }
+
+        if (version != _decodeVersion)
+        {
+            bitmap.Dispose();
+            return;
+        }
+
+        _imagePixelSize = imagePixelSize;
+        _bitmapIsFullResolution = bitmap.PixelSize.Width >= imagePixelSize.Width;
+        ReplaceBitmap(bitmap);
+        ApplyZoom();
+    }
+
+    /// <summary>
+    /// Decodes at most <paramref name="maxWidth"/> pixels wide: Skia's JPEG decoder scales during
+    /// decode, so this is far cheaper (time and memory) than decoding full size and scaling down.
+    /// </summary>
+    private static (Bitmap Bitmap, PixelSize ImagePixelSize) Decode(byte[] bytes, int maxWidth)
+    {
+        using var codec = SKCodec.Create(new MemoryStream(bytes))
+            ?? throw new InvalidDataException("Unsupported image data.");
+        var imagePixelSize = new PixelSize(codec.Info.Width, codec.Info.Height);
+
+        using var stream = new MemoryStream(bytes);
+        var bitmap = imagePixelSize.Width > maxWidth
+            ? Bitmap.DecodeToWidth(stream, maxWidth, BitmapInterpolationMode.HighQuality)
+            : new Bitmap(stream);
+
+        return (bitmap, imagePixelSize);
+    }
+
+    /// <summary>Physical pixel width of the screen showing this view - the most a fit-to-window image can use.</summary>
+    private int DisplayPixelWidth() =>
+        TopLevel.GetTopLevel(this)?.Screens?.ScreenFromVisual(this)?.Bounds.Width ?? FallbackDisplayPixelWidth;
+
+    private void ReplaceBitmap(Bitmap? bitmap)
+    {
+        DisplayedImage.Source = bitmap;
+        _bitmap?.Dispose();
+        _bitmap = bitmap;
+        if (bitmap is null)
+        {
+            _bitmapIsFullResolution = false;
+        }
+    }
+
+    /// <summary>
+    /// Native image size in layout units (DIPs): on a Retina display (render scaling 2) one image
+    /// pixel per physical pixel - i.e. true "100 %" - is half a DIP.
+    /// </summary>
+    private Size NativeImageSize()
+    {
+        var renderScaling = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1.0;
+        return new Size(_imagePixelSize.Width / renderScaling, _imagePixelSize.Height / renderScaling);
+    }
+
+    private double FitScale()
+    {
+        var native = NativeImageSize();
+        return ZoomGeometry.FitScale(Bounds.Width, Bounds.Height, native.Width, native.Height);
+    }
+
+    /// <summary>
+    /// Render scale on top of the fit-to-window layout: 1 while fitting, ZoomFactor / fit scale in
+    /// manual zoom (so ZoomFactor 1.0 is still native pixel size, see architecture decision #13).
+    /// </summary>
+    private double RenderScale() =>
+        ViewModel is { ZoomMode: ZoomMode.Manual } viewModel && _imagePixelSize.Width > 0
+            ? viewModel.ZoomFactor / FitScale()
+            : 1.0;
+
+    /// <summary>
+    /// The image is always laid out fit-to-window (Stretch="Uniform"); manual zoom is purely a
+    /// render transform, so layout never clips it and Skia still samples the full-resolution bitmap.
+    /// </summary>
+    private void ApplyZoom()
+    {
+        var scale = RenderScale();
+        _zoomScale.ScaleX = scale;
+        _zoomScale.ScaleY = scale;
+
+        if (ViewModel is { } viewModel)
+        {
+            if (_imagePixelSize.Width > 0)
+            {
+                viewModel.FitScale = FitScale();
+            }
+
+            // Zooming out (or resizing) may leave the old pan pointing past the image edge.
+            SetPanClamped(viewModel.PanOffsetX, viewModel.PanOffsetY);
+        }
+    }
+
+    private void SetPanClamped(double offsetX, double offsetY)
+    {
+        if (ViewModel is not { } viewModel)
+        {
+            return;
+        }
+
+        // Displayed size = native size (DIPs) x fit scale x render scale.
+        var native = NativeImageSize();
+        var displayScale = FitScale() * RenderScale();
+        viewModel.SetPan(
+            ZoomGeometry.ClampPan(offsetX, native.Width * displayScale, Bounds.Width),
+            ZoomGeometry.ClampPan(offsetY, native.Height * displayScale, Bounds.Height));
+    }
+
+    /// <summary>Zooms toward the mouse pointer: the image content under it stays in place.</summary>
     private void OnPointerWheelChanged(object? sender, PointerWheelEventArgs e)
     {
-        ViewModel?.ApplyZoomDelta(e.Delta.Y);
+        var viewModel = ViewModel;
+        if (viewModel is null)
+        {
+            return;
+        }
+
+        var oldScale = RenderScale();
+        var oldPanX = viewModel.PanOffsetX;
+        var oldPanY = viewModel.PanOffsetY;
+
+        // While fitting, the visible size is the fit scale; passing it lets the transition into
+        // manual zoom continue smoothly from there instead of jumping to ~100 % (decision #35).
+        double? currentDisplayScale = viewModel.ZoomMode == ZoomMode.FitToWindow && _imagePixelSize.Width > 0
+            ? FitScale()
+            : null;
+        viewModel.ApplyZoomDelta(e.Delta.Y, currentDisplayScale);
+
+        var newScale = RenderScale();
+        var pointer = e.GetPosition(this);
+        SetPanClamped(
+            ZoomGeometry.PanForZoomAtPoint(oldPanX, pointer.X - (Bounds.Width / 2), oldScale, newScale),
+            ZoomGeometry.PanForZoomAtPoint(oldPanY, pointer.Y - (Bounds.Height / 2), oldScale, newScale));
         e.Handled = true;
     }
 
     /// <summary>
-    /// Middle mouse button pans (see docs/architecture-decisions.md, Punkt 1: the left mouse
-    /// button is deliberately kept free for the optional drag-to-sort gesture).
+    /// The middle mouse button always pans (docs/architecture-decisions.md, Punkt 1). While zoomed
+    /// in, the left button pans too - trackpads and the Magic Mouse have no middle button, and
+    /// drag-to-sort (the reason the left button is kept free) only applies to the fitted image.
     /// </summary>
     private void OnPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (!e.GetCurrentPoint(this).Properties.IsMiddleButtonPressed)
+        var properties = e.GetCurrentPoint(this).Properties;
+        var leftPanAllowed = properties.IsLeftButtonPressed && ViewModel?.ZoomMode == ZoomMode.Manual;
+        if (!properties.IsMiddleButtonPressed && !leftPanAllowed)
         {
             return;
         }
@@ -44,18 +280,21 @@ public partial class ImageViewerView : UserControl
         _panStartOffsetX = ViewModel?.PanOffsetX ?? 0;
         _panStartOffsetY = ViewModel?.PanOffsetY ?? 0;
         e.Pointer.Capture(this);
-        e.Handled = true;
+        Cursor = new Cursor(StandardCursorType.SizeAll);
+
+        // Left presses stay unhandled so a double-click still toggles the zoom mode.
+        e.Handled = properties.IsMiddleButtonPressed;
     }
 
     private void OnPointerMoved(object? sender, PointerEventArgs e)
     {
-        if (_panStartPointerPosition is not { } start || ViewModel is not { } viewModel)
+        if (_panStartPointerPosition is not { } start)
         {
             return;
         }
 
         var current = e.GetPosition(this);
-        viewModel.SetPan(_panStartOffsetX + (current.X - start.X), _panStartOffsetY + (current.Y - start.Y));
+        SetPanClamped(_panStartOffsetX + (current.X - start.X), _panStartOffsetY + (current.Y - start.Y));
     }
 
     private void OnPointerReleased(object? sender, PointerReleasedEventArgs e)
@@ -66,6 +305,7 @@ public partial class ImageViewerView : UserControl
         }
 
         _panStartPointerPosition = null;
+        Cursor = null;
         e.Pointer.Capture(null);
     }
 

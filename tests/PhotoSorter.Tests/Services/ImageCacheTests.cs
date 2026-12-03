@@ -30,7 +30,7 @@ public sealed class ImageCacheTests
         await sut.GetAsync("/b.jpg");
 
         sut.UpdateWindow(["/b.jpg"]);
-        decoder.RequestedPaths.Clear();
+        decoder.ClearRequests();
 
         // "/a.jpg" was evicted, so fetching it again must decode again; "/b.jpg" stays cached.
         await sut.GetAsync("/a.jpg");
@@ -58,11 +58,54 @@ public sealed class ImageCacheTests
         var decoder = new FakeImageDecoder();
         var sut = new ImageCache(decoder, NullLogger<ImageCache>.Instance);
         await sut.GetAsync("/a.jpg");
-        decoder.RequestedPaths.Clear();
+        decoder.ClearRequests();
 
         sut.UpdateWindow(["/a.jpg"]);
         await Task.Delay(50);
 
         Assert.Empty(decoder.RequestedPaths);
+    }
+
+    [Fact]
+    public async Task GetAsync_WhileSamePathIsStillPreloading_AwaitsThatDecodeInsteadOfStartingAnother()
+    {
+        var decoder = new FakeImageDecoder { Gate = new TaskCompletionSource() };
+        var sut = new ImageCache(decoder, NullLogger<ImageCache>.Instance);
+
+        sut.UpdateWindow(["/a.jpg"]);
+        var pending = sut.GetAsync("/a.jpg");
+        decoder.Gate.SetResult();
+
+        Assert.Equal(decoder.Result, await pending);
+        Assert.Single(decoder.RequestedPaths);
+    }
+
+    [Fact]
+    public async Task UpdateWindow_CancelsInFlightDecodeOfEvictedPath()
+    {
+        var decoder = new FakeImageDecoder { Gate = new TaskCompletionSource() };
+        var sut = new ImageCache(decoder, NullLogger<ImageCache>.Instance);
+        sut.UpdateWindow(["/a.jpg"]);
+        await Task.Delay(50);
+
+        sut.UpdateWindow(["/b.jpg"]);
+
+        Assert.True(decoder.Tokens[0].IsCancellationRequested);
+    }
+
+    [Fact]
+    public async Task UpdateWindow_RunsAtMostTwoDecodesAtOnce_InListOrder()
+    {
+        var decoder = new FakeImageDecoder { Gate = new TaskCompletionSource() };
+        var sut = new ImageCache(decoder, NullLogger<ImageCache>.Instance);
+
+        sut.UpdateWindow(["/current.jpg", "/next.jpg", "/previous.jpg"]);
+        await Task.Delay(50);
+
+        Assert.Equal(["/current.jpg", "/next.jpg"], decoder.RequestedPaths);
+
+        decoder.Gate.SetResult();
+        await sut.GetAsync("/previous.jpg");
+        Assert.Contains("/previous.jpg", decoder.RequestedPaths);
     }
 }

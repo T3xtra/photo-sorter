@@ -6,16 +6,13 @@ namespace PhotoSorter.Core.ViewModels;
 /// <summary>ViewModel for the "Sortierung abgeschlossen" confirmation dialog (UI-Design.md).</summary>
 public sealed partial class ApplyConfirmationViewModel : ViewModelBase
 {
-    public ApplyConfirmationViewModel(int leftCount, int rightCount, int skippedCount)
+    public ApplyConfirmationViewModel(int sortedCount, int skippedCount)
     {
-        LeftCount = leftCount;
-        RightCount = rightCount;
+        SortedCount = sortedCount;
         SkippedCount = skippedCount;
     }
 
-    public int LeftCount { get; }
-
-    public int RightCount { get; }
+    public int SortedCount { get; }
 
     public int SkippedCount { get; }
 
