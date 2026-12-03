@@ -9,8 +9,10 @@ public sealed class HotkeyServiceTests
     [Theory]
     [InlineData("Left", HotkeyAction.SortLeft)]
     [InlineData("Right", HotkeyAction.SortRight)]
-    [InlineData("Up", HotkeyAction.PreviousImage)]
-    [InlineData("Down", HotkeyAction.NextImage)]
+    [InlineData("Up", HotkeyAction.SortUp)]
+    [InlineData("Down", HotkeyAction.SortDown)]
+    [InlineData("A", HotkeyAction.PreviousImage)]
+    [InlineData("D", HotkeyAction.NextImage)]
     [InlineData("Space", HotkeyAction.Skip)]
     [InlineData("Back", HotkeyAction.Undo)]
     [InlineData("F", HotkeyAction.ToggleFullscreen)]
@@ -48,7 +50,7 @@ public sealed class HotkeyServiceTests
         sut.SetBinding(HotkeyAction.NextImage, new HotkeyChord("PageDown"));
 
         Assert.Equal(HotkeyAction.NextImage, sut.Resolve(new HotkeyChord("PageDown")));
-        Assert.Null(sut.Resolve(new HotkeyChord("Down")));
+        Assert.Null(sut.Resolve(new HotkeyChord("D")));
     }
 
     [Fact]
@@ -59,7 +61,7 @@ public sealed class HotkeyServiceTests
 
         sut.ResetToDefaults();
 
-        Assert.Equal(HotkeyAction.NextImage, sut.Resolve(new HotkeyChord("Down")));
+        Assert.Equal(HotkeyAction.NextImage, sut.Resolve(new HotkeyChord("D")));
         Assert.Null(sut.Resolve(new HotkeyChord("PageDown")));
     }
 

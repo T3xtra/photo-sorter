@@ -83,16 +83,7 @@ public sealed class JsonSettingsService : ISettingsService
 
         try
         {
-            var stream = File.Create(path);
-            try
-            {
-                await JsonSerializer.SerializeAsync(stream, Current, SerializerOptions, cancellationToken)
-                    .ConfigureAwait(false);
-            }
-            finally
-            {
-                await stream.DisposeAsync().ConfigureAwait(false);
-            }
+            await AtomicJsonFile.WriteAsync(path, Current, SerializerOptions, cancellationToken).ConfigureAwait(false);
 
             SettingsChanged?.Invoke(this, EventArgs.Empty);
         }

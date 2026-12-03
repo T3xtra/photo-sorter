@@ -97,4 +97,30 @@ public sealed class ProjectTests
 
         Assert.Single(sut.Images);
     }
+
+    [Theory]
+    [InlineData(SortAction.Left)]
+    [InlineData(SortAction.Right)]
+    [InlineData(SortAction.Up)]
+    [InlineData(SortAction.Down)]
+    public void SetTarget_ThenGetTarget_RoundTripsForEachDirection(SortAction direction)
+    {
+        var sut = new Project();
+        var target = TargetFolder.At($"/{direction}");
+
+        sut.SetTarget(direction, target);
+
+        Assert.Equal(target, sut.GetTarget(direction));
+    }
+
+    [Fact]
+    public void GetTarget_WhenNothingSet_ReturnsNullForEveryDirection()
+    {
+        var sut = new Project();
+
+        Assert.Null(sut.GetTarget(SortAction.Left));
+        Assert.Null(sut.GetTarget(SortAction.Right));
+        Assert.Null(sut.GetTarget(SortAction.Up));
+        Assert.Null(sut.GetTarget(SortAction.Down));
+    }
 }

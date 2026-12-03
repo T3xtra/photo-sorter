@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using SixLabors.ImageSharp;
 
 namespace PhotoSorter.Core.Services.Implementations;
 
@@ -20,11 +19,10 @@ internal static class RecoverableImageErrors
     /// <see cref="DirectoryNotFoundException"/>) and general I/O failures.
     /// <see cref="UnauthorizedAccessException"/> is deliberately separate - it does NOT derive
     /// from <see cref="IOException"/> - and covers permission-denied/locked files.
-    /// <see cref="ImageFormatException"/> is ImageSharp's base for both an unrecognized format
-    /// (<see cref="UnknownImageFormatException"/>) and genuinely corrupted content
-    /// (<c>InvalidImageContentException</c>). <see cref="NotSupportedException"/> covers RAW
+    /// Unrecognized formats and corrupted content surface as <see cref="InvalidDataException"/>
+    /// (see <c>ImageCodec</c>) - despite its namespace not an <see cref="IOException"/>. <see cref="NotSupportedException"/> covers RAW
     /// files whose embedded preview couldn't be extracted (<see cref="RawPreviewReader"/>).
     /// </summary>
     public static bool IsRecoverable(Exception ex) =>
-        ex is IOException or UnauthorizedAccessException or NotSupportedException or ImageFormatException;
+        ex is IOException or UnauthorizedAccessException or NotSupportedException or InvalidDataException;
 }

@@ -23,8 +23,7 @@ public sealed class FileMoveService : IFileMoveService
 
     public async Task<FileMoveSummary> ApplyAsync(
         IReadOnlyList<SortDecision> decisions,
-        TargetFolder? leftTarget,
-        TargetFolder? rightTarget,
+        IReadOnlyDictionary<SortAction, TargetFolder?> targets,
         CancellationToken cancellationToken = default)
     {
         var succeeded = new List<ImageFile>();
@@ -32,9 +31,14 @@ public sealed class FileMoveService : IFileMoveService
 
         foreach (var decision in decisions)
         {
-            cancellationToken.ThrowIfCancellationRequested();
+            // Stop, but still report what was already moved: the caller must drop those images
+            // from the project, or project and disk get out of sync.
+            if (cancellationToken.IsCancellationRequested)
+            {
+                break;
+            }
 
-            var target = decision.Action == SortAction.Left ? leftTarget : rightTarget;
+            var target = targets.GetValueOrDefault(decision.Action);
             if (target is null)
             {
                 errors.Add(new FileMoveError(decision.Image, "Kein Zielordner ausgewählt."));
@@ -46,10 +50,17 @@ public sealed class FileMoveService : IFileMoveService
                 await MoveOneAsync(decision.Image.FullPath, target, cancellationToken).ConfigureAwait(false);
                 succeeded.Add(decision.Image);
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
+                break;
+            }
+            catch (Exception ex)
+            {
+                // Any per-file failure (including e.g. the user cancelling the Windows Recycle Bin
+                // dialog, which surfaces as OperationCanceledException) must not abort the whole
+                // run - otherwise files moved so far would never be reported as moved.
                 _logger.LogError(ex, "Failed to move {Path}.", decision.Image.FullPath);
-                errors.Add(new FileMoveError(decision.Image, ex.Message));
+                errors.Add(new FileMoveError(decision.Image, ex is OperationCanceledException ? "Abgebrochen." : ex.Message));
             }
         }
 

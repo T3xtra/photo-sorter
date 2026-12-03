@@ -36,7 +36,7 @@ public sealed class MainWindowViewModel : ViewModelBase
 
     private void OnImageViewerPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(ImageViewerViewModel.ZoomFactor) or nameof(ImageViewerViewModel.ZoomMode))
+        if (e.PropertyName is nameof(ImageViewerViewModel.DisplayedZoom))
         {
             UpdateZoomDisplay();
         }
@@ -44,6 +44,6 @@ public sealed class MainWindowViewModel : ViewModelBase
 
     private void UpdateZoomDisplay()
     {
-        StatusBarViewModel.ZoomPercentage = (int)Math.Round(ImageViewerViewModel.ZoomFactor * 100);
+        StatusBarViewModel.ZoomPercentage = (int)Math.Round(ImageViewerViewModel.DisplayedZoom * 100);
     }
 }

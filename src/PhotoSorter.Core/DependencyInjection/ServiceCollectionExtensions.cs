@@ -25,10 +25,10 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<ISettingsService, JsonSettingsService>();
         services.TryAddSingleton<IFolderScannerService, FolderScannerService>();
         services.TryAddSingleton<IProjectService, ProjectService>();
-        services.TryAddSingleton<ImageSharpImageDecoder>();
+        services.TryAddSingleton<StandardImageDecoder>();
         services.TryAddSingleton<RawPreviewImageDecoder>();
         services.TryAddSingleton<IImageDecoder, CompositeImageDecoder>();
-        services.TryAddSingleton<ImageSharpThumbnailGenerator>();
+        services.TryAddSingleton<StandardThumbnailGenerator>();
         services.TryAddSingleton<RawThumbnailGenerator>();
         services.TryAddSingleton<IThumbnailGenerator, CompositeThumbnailGenerator>();
         services.TryAddSingleton<IHotkeyService, HotkeyService>();

@@ -52,6 +52,8 @@ public partial class MainWindow : Window
             HotkeyAction.NextImage => Execute(viewModel.ImageViewerViewModel.NextImageCommand),
             HotkeyAction.SortLeft => Execute(viewModel.ImageViewerViewModel.SortLeftCommand),
             HotkeyAction.SortRight => Execute(viewModel.ImageViewerViewModel.SortRightCommand),
+            HotkeyAction.SortUp => Execute(viewModel.ImageViewerViewModel.SortUpCommand),
+            HotkeyAction.SortDown => Execute(viewModel.ImageViewerViewModel.SortDownCommand),
             HotkeyAction.Skip => Execute(viewModel.ImageViewerViewModel.SkipCommand),
             HotkeyAction.Undo => Execute(viewModel.ImageViewerViewModel.UndoCommand),
             HotkeyAction.ZoomIn => Execute(() => viewModel.ImageViewerViewModel.ApplyZoomDelta(1)),

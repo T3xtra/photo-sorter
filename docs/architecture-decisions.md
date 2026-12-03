@@ -15,6 +15,9 @@ sortieren (Drag-to-Sort) — das würde mit "linke Maustaste = Pan" kollidieren.
 
 **Entscheidung:** Mittlere Maustaste = Pan (UI-Design.md folgend). Die linke
 Maustaste bleibt frei für das optionale Drag-to-Sort-Feature.
+**Ergänzung (#39):** Im manuellen Zoom verschiebt auch die linke Maustaste -
+Trackpads und Magic Mouse haben keine mittlere Taste, und Drag-to-Sort
+betrifft nur das eingepasste Bild.
 
 **Status:** Vom Nutzer bestätigt ("mach es wie du es für am besten hältst").
 Endgültig. Bei Bedarf leicht revidierbar (betrifft nur die
@@ -71,9 +74,11 @@ vorgesehen, solange die Spezifikation keinen expliziten Umschalter fordert.
 
 ## 6. .NET-Version und Kernpakete
 
-- **.NET 8 (LTS)** statt der neuesten .NET-Version, da PhotoSorter ein
+- **.NET 10 (LTS)** statt der neuesten .NET-Version, da PhotoSorter ein
   langlebiges Desktop-Tool ist und LTS-Support Priorität vor neuesten
-  Sprachfeatures hat.
+  Sprachfeatures hat. (Ursprünglich .NET 8; nach dessen Supportende am
+  10.11.2026 auf .NET 10 umgestellt, SDK über `global.json` festgelegt.
+  Microsoft.Extensions.* bleibt passend dazu auf 10.x.)
 - **Avalonia UI 11.x/12.x**, **CommunityToolkit.Mvvm** (Source-Generator-MVVM,
   weniger Boilerplate als manuelles `INotifyPropertyChanged`).
 - **Microsoft.Extensions.DependencyInjection** für DI,
@@ -148,6 +153,8 @@ einer laufenden Avalonia-Anwendung niemand die Dispatcher-Queue abarbeitet.
 
 ## 10. `SixLabors.ImageSharp` fixiert auf Version 3.1.x (letzte Apache-2.0-Version)
 
+> **Abgelöst durch #38:** ImageSharp wurde vollständig durch SkiaSharp + LibTiff.NET ersetzt.
+
 **Problem:** Avalonias `Bitmap`-Klasse kann laut Spike-Test (Konsolen-Testprojekt,
 `new Bitmap(stream)` ohne `AppBuilder`-Initialisierung) nicht ohne laufende
 Avalonia-Anwendung konstruiert werden (`InvalidOperationException: Unable to
@@ -204,6 +211,8 @@ bewusst **nur ein Zwischenschritt**:
   hart codiert auf konfigurierbar umgestellt.
 
 ## 13. "100 %" ist `Stretch.None` + `ZoomFactor`, "Einpassen" ist `Stretch.Uniform`
+
+> **Umsetzung abgelöst durch #39:** Die Bedeutung von `ZoomFactor` (1.0 = native Pixelgröße) bleibt, umgesetzt wird sie aber per Render-Transform statt per `Stretch.None`.
 
 Für echtes pixelgenaues "100 %" (SDD: "100 %-Ansicht") reicht ein einzelner
 `ZoomFactor` auf einem immer `Stretch="Uniform"` gerenderten Bild nicht:
@@ -892,3 +901,213 @@ Codesigning-Durchsetzung), daher wurde die Änderung gezielt auf den
 package`/`make package-all` als auch der `osx-x64`/`osx-arm64`-Matrix-Zweig
 von `.github/workflows/release.yml` rufen dasselbe Skript auf und profitieren
 automatisch, ohne dass die Workflow-Datei selbst geändert werden musste.
+
+## 33. Keine Apple-Notarisierung: "Apple kann nicht prüfen..."-Warnung bewusst hingenommen, nicht behoben
+
+Nach Punkt 32 (Ad-hoc-Signatur behebt den harten "beschädigt"-Fehler) bleibt
+für aus GitHub heruntergeladene macOS-Pakete weiterhin die Gatekeeper-Meldung
+"Apple kann nicht prüfen, ob diese App schädliche Software enthält" - der
+Nutzer hat ausdrücklich bestätigt, das lieber zu dokumentieren als zu
+beheben, statt eine echte Signierung/Notarisierung einzurichten.
+
+**Warum das kein Bug ist, den man wegprogrammieren kann:** Jede Datei, die
+über einen Browser (oder allgemein "aus dem Internet") heruntergeladen
+wird, bekommt von macOS das `com.apple.quarantine`-Flag gesetzt - lokal
+gebaute Pakete haben das nie, laufen deshalb beim Entwickler anstandslos
+(siehe Nutzerbeobachtung, die zu dieser Untersuchung führte). Eine
+Ad-hoc-Signatur (`codesign -s -`, kostenlos, Punkt 32) verhindert zwar den
+strukturellen Siegel-Defekt, ersetzt aber keine echte, von Apple bestätigte
+Signatur - dafür wäre eine kostenpflichtige Apple-Developer-Program-
+Mitgliedschaft (99 USD/Jahr), ein Developer-ID-Zertifikat und eine
+Einreichung bei Apples Notarisierungsdienst nötig. Ohne das zeigt **jede**
+unsignierte/nicht-notarisierte macOS-App aus dem Internet diese Warnung -
+kein PhotoSorter-spezifisches Problem und rein durch Paketierungs-Tricks
+nicht zu umgehen.
+
+**Entscheidung:** Bewusst keine Notarisierung eingerichtet (würde ein
+Apple-Developer-Konto samt Zertifikat erfordern, das nicht existiert und
+nicht durch mich beschafft werden kann). Stattdessen in `README.md`
+dokumentiert: Rechtsklick → "Öffnen", ggf. zusätzlich Systemeinstellungen →
+Datenschutz & Sicherheit → "Trotzdem öffnen" für neuere macOS-Versionen.
+Sollte sich das ändern (z. B. Netlogix richtet ein Developer-Konto ein),
+wären die nötigen CI-Schritte: Zertifikat als GitHub-Secret hinterlegen,
+`codesign` mit echter Developer-ID statt `-s -`, anschließend
+`xcrun notarytool submit ... --wait` und `xcrun stapler staple` im
+`package`-Job für `osx-x64`/`osx-arm64` ergänzen.
+
+## 34. Vier Sortierrichtungen (Links/Rechts/Oben/Unten) statt zwei
+
+Auf Nutzerwunsch unterstützt PhotoSorter jetzt vier statt zwei
+Sortierrichtungen, jede mit eigenem konfigurierbarem Zielordner. Rechts,
+Oben und Unten sind reine Ordnerziele; nur Links darf weiterhin
+alternativ der Papierkorb sein (unverändert aus der Spezifikation).
+
+**`SortAction`-Enum-Reihenfolge ist eine Kompatibilitätsgarantie, kein
+Implementierungsdetail:** `DecisionDto.Action` (in `.photosort`-Dateien)
+serialisiert den Enum-Wert als Ganzzahl - es ist kein
+`JsonStringEnumConverter` konfiguriert. `Up`/`Down` wurden deshalb bewusst
+ans Ende angehängt (`Left=0, Right=1, Up=2, Down=3`), nicht dazwischen
+eingefügt. Ein Regressionstest
+(`JsonProjectFileSerializerTests.LoadAsync_OldFileWithIntegerActionOne_StillResolvesToRight`)
+lädt eine von Hand geschriebene JSON-Datei mit `"Action": 1` und prüft,
+dass das weiterhin als `SortAction.Right` ankommt - nicht nur behauptet,
+sondern nachgewiesen. Ein echter, vor dieser Änderung angelegter
+Autosave mit 152 Bildern wurde beim manuellen Testlauf zusätzlich
+erfolgreich geladen (organischer Beleg für die Rückwärtskompatibilität,
+zusätzlich zum synthetischen Test).
+
+**Generalisierung statt Vervierfachung:** `IProjectService.SetLeftTarget`/
+`SetRightTarget` wurden durch ein einziges `SetTarget(SortAction, TargetFolder)`
+ersetzt (mit `Project.GetTarget`/`internal SetTarget` als switch-basierten
+Hilfsmethoden dahinter), statt vier fast identische `SetXTarget`-Methoden
+zu schreiben. Aus demselben Grund wechselt `IFileMoveService.ApplyAsync`
+von zwei positionellen `TargetFolder?`-Parametern auf ein
+`IReadOnlyDictionary<SortAction, TargetFolder?>` - der Punkt, ab dem eine
+kleine Lookup-Struktur wartbarer ist als eine wachsende Parameterliste,
+war mit vier (potenziell künftig mehr) Richtungen erreicht.
+
+**Bewusst keine Richtungs-Zähler mehr:** Der Nutzer hat sich explizit
+gegen Oben/Unten-Zähler in Statusleiste und Bestätigungsdialog
+entschieden. Das hat `ApplySummary`/`ApplyConfirmationViewModel` sogar
+vereinfacht: statt `LeftCount`/`RightCount`/`SkippedCount` genügt jetzt
+`SortedCount`/`SkippedCount` (Gesamtzahl aller Entscheidungen, egal in
+welche Richtung). Die bestehenden `Project.LeftCount`/`RightCount` in der
+Statusleiste blieben unverändert (nicht Teil des Wunsches, weiterhin nur
+für diese zwei Richtungen relevant).
+
+**Vertikale Swipe-Animation ohne Rotation:** `ImageViewerViewModel`
+bekommt eine neue `SwipeOffsetY`-Property; `AnimateAndRecordAsync` wählt
+per Switch über alle vier `SortAction`-Werte ein (x, y)-Vorzeichenpaar.
+Die bestehende leichte Rotation (`SwipeRotationAngle`) bleibt exklusiv an
+die horizontale Achse gekoppelt (0 bei Oben/Unten) - ein rein vertikales
+Gleiten ohne seitliche Neigung liest sich stimmiger für eine Auf-/Ab-
+Bewegung als eine erzwungene Rotation, die für Links/Rechts entworfen
+wurde.
+
+**Hotkey-Neubelegung:** Alle vier Pfeiltasten sind jetzt exklusiv für die
+Sortierung reserviert (`SortLeft`/`SortRight`/`SortUp`/`SortDown`); die
+Bildnavigation (`PreviousImage`/`NextImage`, wirkt sich auch auf die
+Thumbnail-Leisten-Hervorhebung aus) liegt neu auf **A**/**D**. Nutzer mit
+bereits selbst angepassten Bindungen sind nicht betroffen - `HotkeyService`
+überlagert die Standardwerte ohnehin nur mit persistierten Abweichungen.
+
+## 35. Zoom-Zentrierungs-Fix: Fit-Scale-Hinweis statt Größensprung beim ersten Mausrad-Zoom
+
+**Ursache, empirisch nachgestellt:** `ApplyZoomDelta` ging beim Übergang
+von "Bild einpassen" (`Stretch="Uniform"`, meist deutlich kleiner als
+100 %) in den manuellen Zoom (`Stretch="None"`, native Pixelgröße) immer
+von `baseline = 1.0` aus - einem abrupten Sprung von der zuvor sichtbaren,
+eingepassten Größe auf ~110 % der echten Pixelgröße in einem einzigen
+Frame. Das erschien wie ein Verschieben des Bildausschnitts, obwohl
+`RenderTransformOrigin="0.5,0.5"` die eigentliche Skalierung schon immer
+zentriert ausführt - der Bug war der Größensprung, nicht die Zentrierung
+selbst.
+
+**Fix ohne Bedeutungsänderung von "100 %":** `ApplyZoomDelta` bekommt
+einen neuen optionalen Parameter `currentDisplayScale`. Solange der
+Zoom-Modus noch "Einpassen" ist, berechnet `ImageViewerView.axaml.cs` vor
+dem eigentlichen Zoom-Schritt die tatsächlich sichtbare Skalierung
+(`Math.Min(Bounds.Breite/PixelWidth, Bounds.Höhe/PixelHeight)` - bewusst
+dasselbe Min-Prinzip wie `Stretch.Uniform` selbst) und übergibt sie als
+Basiswert für den Übergang. Ohne Aufrufer, der den Hinweis mitgibt (jeder
+bestehende Test, `ToggleZoomMode`, weitere Zoom-Schritte im manuellen
+Modus), bleibt das Verhalten exakt wie zuvor - insbesondere bleibt "100 %"
+(Doppelklick-Umschaltung) weiterhin echte native Pixelgröße
+(Architekturentscheidung #13 unverändert). Die reine Ansichtsschicht-
+Berechnung (Schritt 2) ließ sich mangels Avalonia-Layout im Unit-Test
+nicht automatisiert prüfen; die ViewModel-Logik selbst (Schritt 1) ist
+vollständig getestet (`ImageViewerZoomTests`).
+
+## 36. RAW-Performance: kein PNG-Umweg, Bitmap-Dekodierung im Hintergrund in Bildschirmgröße
+
+**Problem:** Bei RAW-Dateien hing die App mehrere Sekunden, wenn schnell
+hintereinander sortiert wurde. Jedes Bild wurde voll dekodiert und als PNG
+neu kodiert (Benchmark: ~6 s für 6000×4000), das PNG dann synchron auf dem
+UI-Thread wieder dekodiert (`PngBytesToBitmapConverter`). Zusätzlich
+dekodierte der Cache das aktuelle Bild doppelt (Preload und `GetAsync`
+wussten nichts voneinander), Preloads ließen sich nicht abbrechen, und alte
+Bitmaps (~96 MB nativ) wurden nie freigegeben.
+
+**Entscheidung:**
+- `IImageDecoder.LoadDisplayBytesAsync` liefert Bytes, die Avalonia nativ
+  dekodiert: JPEG/PNG/WebP/BMP/GIF unverändert (nur Header-Prüfung via
+  `Image.Identify`, damit Fehler weiterhin in Core gemeldet werden), RAW das
+  eingebettete Preview-JPEG unverändert, nur TIFF wird einmalig als JPEG
+  (Q95) neu kodiert.
+- `ImageCache` speichert die Dekodier-*Tasks*: laufende Arbeit wird geteilt,
+  beim Verlassen des Fensters abgebrochen, höchstens zwei Dekodierungen
+  parallel, aktuelles Bild zuerst.
+- `ImageViewerView` dekodiert das Bitmap auf dem Thread-Pool mit
+  `Bitmap.DecodeToWidth` auf Bildschirmbreite und gibt das vorherige frei.
+  Im manuellen Zoom wird das Bild auf seine native Pixelgröße fixiert
+  (`Width`/`Height` statt `Stretch="None"`) und durch eine volle Dekodierung
+  ersetzt - "100 %" bleibt echte native Pixelgröße (#13, #35 unverändert).
+- Ein Sortier-Tastendruck während der laufenden Swipe-Animation wird
+  ignoriert, statt ungesehene Bilder zu sortieren.
+- Thumbnails dekodieren mit `DecoderOptions.TargetSize`; die Leiste nutzt
+  `VirtualizingStackPanel`.
+
+## 37. Autosave atomar, Apply bricht nicht mehr mittendrin ab
+
+- **Autosave:** Projekt- und Settings-Datei werden über `AtomicJsonFile`
+  geschrieben: erst in `<datei>.tmp`, dann per `File.Move(..., overwrite:
+  true)` ersetzt, und nur ein Schreibvorgang gleichzeitig. Vorher schrieb
+  `File.Create` direkt in die Zieldatei, und die un-awaiteten Autosaves bei
+  jeder Entscheidung konnten sich überschneiden - ein Absturz beim Schreiben
+  hinterließ abgeschnittenes JSON, und die Sitzung war beim nächsten Start weg.
+- **Apply:** `FileMoveService` fängt jeden Fehler pro Datei ab (auch den
+  `OperationCanceledException`, den der Windows-Papierkorb-Dialog bei
+  "Abbrechen" wirft) und meldet ihn als Einzelfehler. Echte Abbrüche über
+  das `CancellationToken` beenden die Schleife, liefern aber trotzdem die
+  bisher verschobenen Dateien zurück. Sonst blieben bereits verschobene
+  Dateien im Projekt, und Projekt und Festplatte liefen auseinander.
+
+## 38. ImageSharp ersetzt durch SkiaSharp + LibTiff.NET
+
+**Problem:** Die Sicherheitslücken in ImageSharp 3.1.12 (u. a. Heap-Out-of-Bounds
+beim TIFF-Dekodieren) sind erst ab 3.2.0 bzw. 4.1.x behoben - und ab 3.2
+bricht jeder Release-Build ohne Six-Labors-Lizenzschlüssel ab.
+
+**Entscheidung:** ImageSharp fliegt raus. Nach #36 braucht Core Bildverarbeitung
+nur noch für Formaterkennung/Header-Prüfung, Thumbnails und TIFF:
+- **SkiaSharp** (dieselbe Version, die Avalonia mitbringt) für Erkennung,
+  Dekodieren (JPEG mit DCT-Skalierung für Thumbnails), Skalieren und Kodieren
+  (`ImageCodec`).
+- **BitMiracle.LibTiff.NET** (BSD-Lizenz) nur für TIFF, das Skia nicht liest.
+- Nicht lesbare Bilder werfen `InvalidDataException` (in
+  `RecoverableImageErrors` aufgenommen - sie erbt trotz Namespace *nicht* von
+  `IOException`).
+- Decoder/Generatoren heißen jetzt `StandardImageDecoder` /
+  `StandardThumbnailGenerator`. Das Testprojekt bindet
+  `SkiaSharp.NativeAssets.Linux.NoDependencies` für die Linux-CI ein.
+
+## 39. Zoom per Render-Transform, Zoom zum Mauszeiger, begrenztes Verschieben
+
+**Problem:** Im manuellen Zoom bekam das `Image` per Layout seine native
+Größe. Avalonia begrenzt ein zentriert ausgerichtetes Element beim Arrange
+aber auf den verfügbaren Platz - gezeichnet wurde so nur ein mittiger
+Ausschnitt in Viewport-Größe, der dann skaliert wurde: Das Bild landete
+scheinbar außerhalb des Sichtbereichs. Verschieben ging nur mit der mittleren
+Maustaste.
+
+**Entscheidung:**
+- Das Bild bleibt im Layout immer eingepasst (`Stretch="Uniform"`); manueller
+  Zoom ist nur noch der `ScaleTransform` mit `ZoomFactor / Fit-Skalierung`.
+  Skia zeichnet dabei aus dem vollaufgelösten Bitmap - es bleibt scharf.
+- Mausrad-Zoom hält den Bildinhalt unter dem Mauszeiger fest.
+- Die Verschiebung wird so begrenzt, dass das Bild den Viewport immer füllt
+  (bzw. zentriert bleibt, solange es kleiner ist).
+- Die Mathematik liegt testbar in `ZoomGeometry` (Core).
+
+**Nachtrag (Ursache gefunden per Headless-Render-Test):** Avalonia 12 liest
+`RenderTransformOrigin="0.5,0.5"` als *absoluten* Punkt (0,5 px von der
+oberen linken Ecke), nicht als Mitte. Zoom und Swipe-Rotation drehten bzw.
+skalierten deshalb um die Ecke, und die auf Mittel-Skalierung ausgelegte
+Pan-Begrenzung ließ die rechte/untere Bildhälfte unerreichbar. Fix:
+`RenderTransformOrigin="50%,50%"`.
+
+**Zoom-Anzeige:** Die Statusleiste zeigt `ImageViewerViewModel.DisplayedZoom`
+- im Einpassen-Modus die tatsächliche Einpass-Skalierung (`FitScale`, von der
+View gemeldet) statt pauschal 100 %. "100 %" heißt jetzt auf Retina-Displays
+echte 1:1-Bildschirmpixel (native Größe in DIPs = Pixel / `RenderScaling`),
+wie in #13 ursprünglich gemeint.

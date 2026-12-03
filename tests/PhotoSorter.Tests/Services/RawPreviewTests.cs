@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using System.Threading.Tasks;
 using PhotoSorter.Core.Services.Implementations;
-using SixLabors.ImageSharp;
+using SkiaSharp;
 
 namespace PhotoSorter.Tests.Services;
 
@@ -57,16 +57,15 @@ public sealed class RawPreviewTests : IDisposable
     }
 
     [Fact]
-    public async Task RawPreviewImageDecoder_DecodesEmbeddedPreviewToValidPng()
+    public async Task RawPreviewImageDecoder_ReturnsEmbeddedJpegUnchanged()
     {
         var path = CreateSyntheticRawFile("sample.nef");
         var sut = new RawPreviewImageDecoder();
 
-        var pngBytes = await sut.DecodeToPngAsync(path);
+        var bytes = await sut.LoadDisplayBytesAsync(path);
 
-        using var decoded = Image.Load(pngBytes);
-        Assert.Equal(1, decoded.Width);
-        Assert.Equal(1, decoded.Height);
+        // No re-encode: the embedded preview is already displayable (the old PNG round trip cost seconds per image).
+        Assert.Equal(MinimalTiffBuilder.CreateMinimalJpegBytes(), bytes);
     }
 
     [Fact]
@@ -77,7 +76,8 @@ public sealed class RawPreviewTests : IDisposable
 
         var pngBytes = await sut.GenerateAsync(path);
 
-        using var decoded = Image.Load(pngBytes);
-        Assert.True(decoded.Width <= 100 && decoded.Height <= 100);
+        var (width, height, format) = TestImages.Inspect(pngBytes);
+        Assert.True(width <= 100 && height <= 100);
+        Assert.Equal(SKEncodedImageFormat.Png, format);
     }
 }

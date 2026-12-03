@@ -14,13 +14,13 @@ Wo die Umsetzung bewusst davon abweicht oder sie konkretisiert, ist das in
 
 ## Voraussetzungen
 
-- .NET 8 SDK
+- .NET 10 SDK (siehe `global.json`)
 
 ## Bauen, testen, starten
 
 ```bash
 dotnet build                              # Debug-Build aller drei Projekte
-dotnet test                               # 191 Tests (xUnit)
+dotnet test                               # xUnit-Tests
 dotnet run --project src/PhotoSorter.App  # Anwendung starten
 ```
 
@@ -47,8 +47,17 @@ enthalten keine Code-Signatur, daher beim ersten Start:
 
 - **Windows**: SmartScreen warnt bei der `.exe` – „Weitere Informationen" →
   „Trotzdem ausführen".
-- **macOS**: Gatekeeper warnt beim `.app` – Rechtsklick → „Öffnen", oder
-  vorab `xattr -cr PhotoSorter.app` im Terminal.
+- **macOS**: Beim ersten Start meldet Gatekeeper „Apple kann nicht prüfen,
+  ob diese App schädliche Software enthält". Das betrifft **jede** aus dem
+  Internet heruntergeladene, nicht Apple-notarisierte App (nicht nur
+  PhotoSorter) und ist keine Fehlermeldung, die auf ein defektes Paket
+  hindeutet – Notarisierung erfordert eine kostenpflichtige Apple-Developer-
+  Mitgliedschaft, die für dieses Projekt bewusst nicht eingerichtet ist
+  (siehe `docs/architecture-decisions.md`, Punkt 33). Lösung: Rechtsklick
+  auf `PhotoSorter.app` → „Öffnen" und im Dialog bestätigen; reicht das
+  nicht (neuere macOS-Versionen), zusätzlich unter Systemeinstellungen →
+  Datenschutz & Sicherheit ganz unten „Trotzdem öffnen" anklicken. Danach
+  merkt sich macOS die Freigabe für genau diesen Build dauerhaft.
 - **Linux**: `chmod +x PhotoSorter.App` falls die Ausführungsrechte beim
   Entpacken verloren gehen.
 

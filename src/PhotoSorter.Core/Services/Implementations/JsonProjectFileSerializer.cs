@@ -28,21 +28,7 @@ public sealed class JsonProjectFileSerializer : IProjectFileSerializer
     {
         try
         {
-            var directory = Path.GetDirectoryName(filePath);
-            if (!string.IsNullOrEmpty(directory))
-            {
-                Directory.CreateDirectory(directory);
-            }
-
-            var stream = File.Create(filePath);
-            try
-            {
-                await JsonSerializer.SerializeAsync(stream, data, SerializerOptions, cancellationToken).ConfigureAwait(false);
-            }
-            finally
-            {
-                await stream.DisposeAsync().ConfigureAwait(false);
-            }
+            await AtomicJsonFile.WriteAsync(filePath, data, SerializerOptions, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

@@ -106,12 +106,53 @@ public sealed class TargetFoldersViewModelTests
     public void Constructor_ReflectsAlreadySetProjectTargets()
     {
         var projectService = new FakeProjectService();
-        projectService.SetLeftTarget(TargetFolder.Trash());
-        projectService.SetRightTarget(TargetFolder.At("/export"));
+        projectService.SetTarget(SortAction.Left, TargetFolder.Trash());
+        projectService.SetTarget(SortAction.Right, TargetFolder.At("/export"));
 
         var sut = CreateSut(projectService: projectService);
 
         Assert.Equal("Papierkorb", sut.LeftTargetDisplay);
         Assert.Equal("/export", sut.RightTargetDisplay);
+    }
+
+    [Fact]
+    public async Task SelectUpTargetCommand_WhenFolderPicked_UpdatesDisplayAndRemembersInSettings()
+    {
+        var picker = new FakeFolderPickerService { SingleSelection = "/up-folder" };
+        var settings = new FakeSettingsService();
+        var projectService = new FakeProjectService();
+        var sut = CreateSut(picker, projectService, settings);
+
+        await sut.SelectUpTargetCommand.ExecuteAsync(null);
+
+        Assert.Equal("/up-folder", projectService.Current.UpTarget!.Path);
+        Assert.Equal("/up-folder", sut.UpTargetDisplay);
+        Assert.Equal("/up-folder", settings.Current.LastUpTargetPath);
+    }
+
+    [Fact]
+    public async Task SelectDownTargetCommand_WhenFolderPicked_UpdatesDisplayAndRemembersInSettings()
+    {
+        var picker = new FakeFolderPickerService { SingleSelection = "/down-folder" };
+        var settings = new FakeSettingsService();
+        var projectService = new FakeProjectService();
+        var sut = CreateSut(picker, projectService, settings);
+
+        await sut.SelectDownTargetCommand.ExecuteAsync(null);
+
+        Assert.Equal("/down-folder", projectService.Current.DownTarget!.Path);
+        Assert.Equal("/down-folder", sut.DownTargetDisplay);
+        Assert.Equal("/down-folder", settings.Current.LastDownTargetPath);
+    }
+
+    [Fact]
+    public async Task SelectUpTargetCommand_WhenCancelled_LeavesTargetUnset()
+    {
+        var picker = new FakeFolderPickerService { SingleSelection = null };
+        var sut = CreateSut(picker);
+
+        await sut.SelectUpTargetCommand.ExecuteAsync(null);
+
+        Assert.Equal("Nicht gewählt", sut.UpTargetDisplay);
     }
 }

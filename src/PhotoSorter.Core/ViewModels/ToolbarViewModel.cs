@@ -76,16 +76,26 @@ public sealed partial class ToolbarViewModel : ViewModelBase
 
         if (settings.LastLeftTargetIsTrash)
         {
-            _projectService.SetLeftTarget(TargetFolder.Trash());
+            _projectService.SetTarget(SortAction.Left, TargetFolder.Trash());
         }
         else if (settings.LastLeftTargetPath is { } leftPath && Directory.Exists(leftPath))
         {
-            _projectService.SetLeftTarget(TargetFolder.At(leftPath));
+            _projectService.SetTarget(SortAction.Left, TargetFolder.At(leftPath));
         }
 
         if (settings.LastRightTargetPath is { } rightPath && Directory.Exists(rightPath))
         {
-            _projectService.SetRightTarget(TargetFolder.At(rightPath));
+            _projectService.SetTarget(SortAction.Right, TargetFolder.At(rightPath));
+        }
+
+        if (settings.LastUpTargetPath is { } upPath && Directory.Exists(upPath))
+        {
+            _projectService.SetTarget(SortAction.Up, TargetFolder.At(upPath));
+        }
+
+        if (settings.LastDownTargetPath is { } downPath && Directory.Exists(downPath))
+        {
+            _projectService.SetTarget(SortAction.Down, TargetFolder.At(downPath));
         }
     }
 
@@ -151,7 +161,7 @@ public sealed partial class ToolbarViewModel : ViewModelBase
     private async Task ApplyAsync()
     {
         var project = _projectService.Current;
-        var summary = new ApplySummary(project.LeftCount, project.RightCount, project.OpenCount);
+        var summary = new ApplySummary(project.Decisions.Count, project.OpenCount);
 
         if (!await _confirmationDialog.ConfirmAsync(summary))
         {
@@ -161,7 +171,14 @@ public sealed partial class ToolbarViewModel : ViewModelBase
         IsApplying = true;
         try
         {
-            var result = await _fileMoveService.ApplyAsync(project.Decisions.ToList(), project.LeftTarget, project.RightTarget);
+            var targets = new Dictionary<SortAction, TargetFolder?>
+            {
+                [SortAction.Left] = project.LeftTarget,
+                [SortAction.Right] = project.RightTarget,
+                [SortAction.Up] = project.UpTarget,
+                [SortAction.Down] = project.DownTarget,
+            };
+            var result = await _fileMoveService.ApplyAsync(project.Decisions.ToList(), targets);
             _projectService.RemoveAppliedImages(result.SucceededImages);
 
             if (result.Errors.Count > 0)

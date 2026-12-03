@@ -20,10 +20,7 @@
 
         <StackPanel Spacing="4">
             <TextBlock Foreground="{StaticResource PhotoSorterTextBrush}">
-                <Run Text="Links: " /><Run Text="{Binding LeftCount}" /><Run Text=" Bilder" />
-            </TextBlock>
-            <TextBlock Foreground="{StaticResource PhotoSorterTextBrush}">
-                <Run Text="Rechts: " /><Run Text="{Binding RightCount}" /><Run Text=" Bilder" />
+                <Run Text="Sortiert: " /><Run Text="{Binding SortedCount}" /><Run Text=" Bilder" />
             </TextBlock>
             <TextBlock Foreground="{StaticResource PhotoSorterTextBrush}">
                 <Run Text="Übersprungen: " /><Run Text="{Binding SkippedCount}" /><Run Text=" Bilder" />

@@ -11,10 +11,14 @@ public sealed class HotkeyService : IHotkeyService
     /// <summary>Default bindings per SoftwareDesign.md / UI-Design.md.</summary>
     private static readonly IReadOnlyDictionary<HotkeyAction, HotkeyChord> Defaults = new Dictionary<HotkeyAction, HotkeyChord>
     {
+        // All four arrow keys are reserved for sorting; image navigation uses A/D instead so it
+        // never collides with a sort direction (Nutzeranfrage: Pfeiltasten ausschließlich sortieren).
         [HotkeyAction.SortLeft] = new("Left"),
         [HotkeyAction.SortRight] = new("Right"),
-        [HotkeyAction.PreviousImage] = new("Up"),
-        [HotkeyAction.NextImage] = new("Down"),
+        [HotkeyAction.SortUp] = new("Up"),
+        [HotkeyAction.SortDown] = new("Down"),
+        [HotkeyAction.PreviousImage] = new("A"),
+        [HotkeyAction.NextImage] = new("D"),
         [HotkeyAction.Skip] = new("Space"),
         [HotkeyAction.Undo] = new("Back"),
         [HotkeyAction.ToggleFullscreen] = new("F"),

@@ -66,12 +66,11 @@ public interface IProjectService
     /// </summary>
     bool Undo();
 
-    /// <summary>Raised after <see cref="Project.LeftTarget"/> or <see cref="Project.RightTarget"/> changes.</summary>
+    /// <summary>Raised after any of the four target folders (<see cref="Project.GetTarget"/>) changes.</summary>
     event EventHandler? TargetsChanged;
 
-    void SetLeftTarget(TargetFolder target);
-
-    void SetRightTarget(TargetFolder target);
+    /// <summary>Sets the target folder for one of the four sort directions.</summary>
+    void SetTarget(SortAction direction, TargetFolder target);
 
     /// <summary>
     /// Saves the current project to <paramref name="filePath"/> as a <c>.photosort</c> file

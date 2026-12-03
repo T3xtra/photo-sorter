@@ -295,27 +295,39 @@ public sealed class ProjectServiceTests : IDisposable
     }
 
     [Fact]
-    public void SetLeftTarget_ToTrash_UpdatesCurrentAndRaisesTargetsChanged()
+    public void SetTarget_LeftToTrash_UpdatesCurrentAndRaisesTargetsChanged()
     {
         var sut = CreateSut();
         var raised = false;
         sut.TargetsChanged += (_, _) => raised = true;
 
-        sut.SetLeftTarget(TargetFolder.Trash());
+        sut.SetTarget(SortAction.Left, TargetFolder.Trash());
 
         Assert.True(sut.Current.LeftTarget!.IsTrash);
         Assert.True(raised);
     }
 
     [Fact]
-    public void SetRightTarget_ToFolder_UpdatesCurrent()
+    public void SetTarget_RightToFolder_UpdatesCurrent()
     {
         var sut = CreateSut();
 
-        sut.SetRightTarget(TargetFolder.At("/export"));
+        sut.SetTarget(SortAction.Right, TargetFolder.At("/export"));
 
         Assert.False(sut.Current.RightTarget!.IsTrash);
         Assert.Equal("/export", sut.Current.RightTarget.Path);
+    }
+
+    [Fact]
+    public void SetTarget_UpAndDownToFolders_UpdatesCurrent()
+    {
+        var sut = CreateSut();
+
+        sut.SetTarget(SortAction.Up, TargetFolder.At("/up"));
+        sut.SetTarget(SortAction.Down, TargetFolder.At("/down"));
+
+        Assert.Equal("/up", sut.Current.UpTarget!.Path);
+        Assert.Equal("/down", sut.Current.DownTarget!.Path);
     }
 
     [Fact]
@@ -343,8 +355,10 @@ public sealed class ProjectServiceTests : IDisposable
             var serializer = new FakeProjectFileSerializer();
             var sut = CreateSut(scanner, serializer);
             await sut.LoadFromFoldersAsync([tempRoot]);
-            sut.SetLeftTarget(TargetFolder.Trash());
-            sut.SetRightTarget(TargetFolder.At("/export"));
+            sut.SetTarget(SortAction.Left, TargetFolder.Trash());
+            sut.SetTarget(SortAction.Right, TargetFolder.At("/export"));
+            sut.SetTarget(SortAction.Up, TargetFolder.At("/up"));
+            sut.SetTarget(SortAction.Down, TargetFolder.At("/down"));
             sut.RecordDecision(SortAction.Left); // a.jpg decided, moves to b.jpg
             var filePath = Path.Combine(tempRoot, "session.photosort");
             await sut.SaveAsync(filePath);
@@ -356,6 +370,8 @@ public sealed class ProjectServiceTests : IDisposable
             Assert.Equal(2, reopened.Current.Images.Count);
             Assert.True(reopened.Current.LeftTarget!.IsTrash);
             Assert.Equal("/export", reopened.Current.RightTarget!.Path);
+            Assert.Equal("/up", reopened.Current.UpTarget!.Path);
+            Assert.Equal("/down", reopened.Current.DownTarget!.Path);
             Assert.Equal(1, reopened.Current.LeftCount);
             Assert.Equal(1, reopened.CurrentIndex);
         }

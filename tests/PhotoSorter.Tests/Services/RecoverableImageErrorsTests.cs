@@ -1,7 +1,6 @@
 using System;
 using System.IO;
 using PhotoSorter.Core.Services.Implementations;
-using SixLabors.ImageSharp;
 
 namespace PhotoSorter.Tests.Services;
 
@@ -13,8 +12,7 @@ public sealed class RecoverableImageErrorsTests
     [InlineData(typeof(IOException))]
     [InlineData(typeof(UnauthorizedAccessException))]
     [InlineData(typeof(NotSupportedException))]
-    [InlineData(typeof(UnknownImageFormatException))]
-    [InlineData(typeof(InvalidImageContentException))]
+    [InlineData(typeof(InvalidDataException))] // unknown format / corrupted content (ImageCodec)
     public void IsRecoverable_ReturnsTrue_ForExpectedExceptionTypes(Type exceptionType)
     {
         var exception = (Exception)Activator.CreateInstance(exceptionType, "test")!;

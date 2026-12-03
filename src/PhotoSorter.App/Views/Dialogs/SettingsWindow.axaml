@@ -57,47 +57,75 @@
                             <TextBlock TextWrapping="Wrap"
                                        Foreground="{StaticResource PhotoSorterTextBrush}"
                                        Opacity="0.7"
-                                       Text="Der zuletzt gewählte Quellordner sowie die Links-/Rechts-Zielordner werden automatisch für die nächste Sitzung vorgeschlagen bzw. wiederhergestellt." />
+                                       Text="Der zuletzt gewählte Quellordner sowie die vier Zielordner werden automatisch für die nächste Sitzung vorgeschlagen bzw. wiederhergestellt." />
                         </StackPanel>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
 
             <TabItem Header="Zielordner">
-                <StackPanel Margin="0,16,0,0" Spacing="20" x:DataType="vm:SettingsViewModel">
-                    <StackPanel Spacing="4" DataContext="{Binding TargetFolders}" x:DataType="vm:TargetFoldersViewModel">
-                        <TextBlock Text="Links"
-                                   FontSize="14"
-                                   FontWeight="SemiBold"
-                                   Foreground="{StaticResource PhotoSorterTextBrush}" />
-                        <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock Grid.Column="0" VerticalAlignment="Center"
-                                       Text="{Binding LeftTargetDisplay}"
+                <ScrollViewer>
+                    <StackPanel Margin="0,16,0,0" Spacing="20" x:DataType="vm:SettingsViewModel">
+                        <StackPanel Spacing="4" DataContext="{Binding TargetFolders}" x:DataType="vm:TargetFoldersViewModel">
+                            <TextBlock Text="Links"
+                                       FontSize="14"
+                                       FontWeight="SemiBold"
                                        Foreground="{StaticResource PhotoSorterTextBrush}" />
-                            <Button Grid.Column="1" Content="Ändern">
-                                <Button.Flyout>
-                                    <MenuFlyout>
-                                        <MenuItem Header="Papierkorb" Command="{Binding SelectLeftTargetTrashCommand}" />
-                                        <MenuItem Header="Ordner wählen..." Command="{Binding SelectLeftTargetFolderCommand}" />
-                                    </MenuFlyout>
-                                </Button.Flyout>
-                            </Button>
-                        </Grid>
-                    </StackPanel>
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Grid.Column="0" VerticalAlignment="Center"
+                                           Text="{Binding LeftTargetDisplay}"
+                                           Foreground="{StaticResource PhotoSorterTextBrush}" />
+                                <Button Grid.Column="1" Content="Ändern">
+                                    <Button.Flyout>
+                                        <MenuFlyout>
+                                            <MenuItem Header="Papierkorb" Command="{Binding SelectLeftTargetTrashCommand}" />
+                                            <MenuItem Header="Ordner wählen..." Command="{Binding SelectLeftTargetFolderCommand}" />
+                                        </MenuFlyout>
+                                    </Button.Flyout>
+                                </Button>
+                            </Grid>
+                        </StackPanel>
 
-                    <StackPanel Spacing="4" DataContext="{Binding TargetFolders}" x:DataType="vm:TargetFoldersViewModel">
-                        <TextBlock Text="Rechts"
-                                   FontSize="14"
-                                   FontWeight="SemiBold"
-                                   Foreground="{StaticResource PhotoSorterTextBrush}" />
-                        <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock Grid.Column="0" VerticalAlignment="Center"
-                                       Text="{Binding RightTargetDisplay}"
+                        <StackPanel Spacing="4" DataContext="{Binding TargetFolders}" x:DataType="vm:TargetFoldersViewModel">
+                            <TextBlock Text="Rechts"
+                                       FontSize="14"
+                                       FontWeight="SemiBold"
                                        Foreground="{StaticResource PhotoSorterTextBrush}" />
-                            <Button Grid.Column="1" Content="Ordner wählen..." Command="{Binding SelectRightTargetCommand}" />
-                        </Grid>
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Grid.Column="0" VerticalAlignment="Center"
+                                           Text="{Binding RightTargetDisplay}"
+                                           Foreground="{StaticResource PhotoSorterTextBrush}" />
+                                <Button Grid.Column="1" Content="Ordner wählen..." Command="{Binding SelectRightTargetCommand}" />
+                            </Grid>
+                        </StackPanel>
+
+                        <StackPanel Spacing="4" DataContext="{Binding TargetFolders}" x:DataType="vm:TargetFoldersViewModel">
+                            <TextBlock Text="Oben"
+                                       FontSize="14"
+                                       FontWeight="SemiBold"
+                                       Foreground="{StaticResource PhotoSorterTextBrush}" />
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Grid.Column="0" VerticalAlignment="Center"
+                                           Text="{Binding UpTargetDisplay}"
+                                           Foreground="{StaticResource PhotoSorterTextBrush}" />
+                                <Button Grid.Column="1" Content="Ordner wählen..." Command="{Binding SelectUpTargetCommand}" />
+                            </Grid>
+                        </StackPanel>
+
+                        <StackPanel Spacing="4" DataContext="{Binding TargetFolders}" x:DataType="vm:TargetFoldersViewModel">
+                            <TextBlock Text="Unten"
+                                       FontSize="14"
+                                       FontWeight="SemiBold"
+                                       Foreground="{StaticResource PhotoSorterTextBrush}" />
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Grid.Column="0" VerticalAlignment="Center"
+                                           Text="{Binding DownTargetDisplay}"
+                                           Foreground="{StaticResource PhotoSorterTextBrush}" />
+                                <Button Grid.Column="1" Content="Ordner wählen..." Command="{Binding SelectDownTargetCommand}" />
+                            </Grid>
+                        </StackPanel>
                     </StackPanel>
-                </StackPanel>
+                </ScrollViewer>
             </TabItem>
 
             <TabItem Header="Hotkeys">
