@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Threading.Tasks;
 using PhotoSorter.Core.Services.Implementations;
+using SkiaSharp;
 
 namespace PhotoSorter.Tests.Services;
 
@@ -26,18 +27,16 @@ public sealed class CompositeImageDecoderTests : IDisposable
     [Fact]
     public async Task LoadDisplayBytesAsync_ForRawExtension_UsesRawPreviewDecoder()
     {
-        var jpegBytes = MinimalTiffBuilder.CreateMinimalJpegBytes();
-        var tiffBytes = MinimalTiffBuilder.BuildMinimalRawTiffWithEmbeddedJpegPreview(jpegBytes);
-        var path = Path.Combine(_root, "sample.cr2");
-        File.WriteAllBytes(path, tiffBytes);
+        var jpegBytes = MinimalRawBuilder.CreateJpeg(150, 100);
+        var path = Path.Combine(_root, "sample.arw");
+        File.WriteAllBytes(path, MinimalRawBuilder.Build(600, 400, jpegBytes, 150, 100));
 
         var sut = new CompositeImageDecoder(new RawPreviewImageDecoder(), new StandardImageDecoder());
 
-        // This synthetic file has no real TIFF pixel-strip tags, so a direct TIFF decode
-        // (the non-RAW path) would fail; succeeding proves the RAW preview-extraction path ran.
         var bytes = await sut.LoadDisplayBytesAsync(path);
 
-        Assert.Equal(MinimalTiffBuilder.CreateMinimalJpegBytes(), bytes);
+        Assert.Equal((150, 100, SKEncodedImageFormat.Jpeg), TestImages.Inspect(bytes));
+        Assert.NotNull(await sut.LoadFullQualityBytesAsync(path));
     }
 
     [Fact]
@@ -51,5 +50,6 @@ public sealed class CompositeImageDecoderTests : IDisposable
         var bytes = await sut.LoadDisplayBytesAsync(path);
 
         Assert.Equal(await File.ReadAllBytesAsync(path), bytes);
+        Assert.Null(await sut.LoadFullQualityBytesAsync(path));
     }
 }

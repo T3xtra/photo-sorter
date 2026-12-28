@@ -426,6 +426,8 @@ großen, echten Fotosammlung wird empfohlen.
 
 ## 22. RAW-Preview über `MetadataExtractor`; CR3 und RW2 mit bekannter Einschränkung
 
+> Überholt durch Punkt 40.
+
 **Bibliothekswahl:** `MetadataExtractor` (Apache 2.0, reines .NET, keine
 nativen Abhängigkeiten) liest die eingebettete Vorschau-JPEG aus RAW-Dateien
 über `ExifThumbnailDirectory` (Tags `ThumbnailOffset`/`ThumbnailLength`).
@@ -1111,3 +1113,42 @@ Pan-Begrenzung ließ die rechte/untere Bildhälfte unerreichbar. Fix:
 View gemeldet) statt pauschal 100 %. "100 %" heißt jetzt auf Retina-Displays
 echte 1:1-Bildschirmpixel (native Größe in DIPs = Pixel / `RenderScaling`),
 wie in #13 ursprünglich gemeint.
+
+## 40. RAW in voller Qualität über Magick.NET, scharfe Version wird vorgeladen
+
+**Problem:** RAW-Bilder waren verpixelt. `RawPreviewReader` las das
+EXIF-Thumbnail (typisch 160×120) statt der großen eingebetteten Vorschau. Die
+synthetischen Tests bemerkten das nicht, weil sie nur eine Vorschau enthielten.
+Auch die große Vorschau reicht nicht immer: Sony A7 III und A6400 betten nur
+1616×1080 ein, erst neuere Modelle (z. B. A7 IV) volle Auflösung.
+
+**Entscheidung:**
+- **Magick.NET-Q8** (Apache 2.0, enthält LibRaw) ersetzt `MetadataExtractor`.
+  `Ping` liefert die größte Vorschau in Millisekunden, `Read` entwickelt die
+  Sensordaten (ca. 1 s). Damit gehen auch CR3 und RW2 (Punkt 22). Dieselbe
+  Bibliothek liest HEIC, AVIF, JPEG XL und JPEG 2000; andere Magick-Formate
+  (SVG, Skripte, ...) sind per Allowlist gesperrt. Die Pakete werden größer.
+- **Zwei Stufen:** `LoadDisplayBytesAsync` liefert die Vorschau,
+  `LoadFullQualityBytesAsync` das entwickelte Bild - oder null, wenn die
+  Vorschau schon (nahezu) volle Auflösung hat. Beim Austausch bleibt die
+  Größe auf dem Bildschirm auch im manuellen Zoom gleich.
+- **Tonwerte:** LibRaw kennt die Kameraentwicklung nicht, das Ergebnis war bei
+  der A7 III viel dunkler als die Vorschau. Die Histogramme werden deshalb pro
+  Kanal an die Vorschau angeglichen.
+- **Vorladen:** ±5 Bilder inklusive scharfer Version. Bis zu drei Worker (je
+  nach CPU-Kernen) wählen jedes Mal das wichtigste offene Bild neu, das
+  aktuelle zuerst. Gemessen (24 MP, M-Mac): Vorschau nach ca. 20 ms, scharf
+  nach 140-190 ms; ohne Vorladen ca. 1,9 s. Kosten: grob 100-200 MB Cache.
+- `BitmapInterpolationMode="HighQuality"` für das angezeigte Bild, damit
+  verkleinerte Bilder (alle Formate) keine Treppenkanten zeigen.
+- Die Tests erzeugen ein echtes kleines DNG (`MinimalRawBuilder`); geprüft
+  wurde zusätzlich mit Originaldateien von A7 III, A7 IV, A6400, GH5 (RW2) und
+  EOS R6 (CR3).
+
+## 41. Ausrichtung (EXIF-Orientation) wird beim Dekodieren angewendet
+
+Avalonia ignoriert die in der Datei vermerkte Ausrichtung, Hochformatfotos lagen
+deshalb auf der Seite. `ImageCodec.Decode` dreht das dekodierte Bitmap; View
+und Thumbnails nutzen beide diesen Weg. Die Bytes im Cache bleiben unverändert -
+so entfällt eine erneute JPEG-Kompression. Nur voll entwickelte RAW-Bilder
+werden vor dem ohnehin nötigen Kodieren gedreht.

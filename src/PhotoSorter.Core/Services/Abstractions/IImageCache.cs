@@ -16,8 +16,16 @@ public interface IImageCache
     Task<byte[]> GetAsync(string path, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Returns the full-quality bytes for <paramref name="path"/> if <see cref="GetAsync"/> only
+    /// delivers a reduced preview, otherwise null (see <see cref="IImageDecoder.LoadFullQualityBytesAsync"/>).
+    /// Takes priority over all preloading.
+    /// </summary>
+    Task<byte[]?> GetFullQualityAsync(string path, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Evicts everything not in <paramref name="pathsToKeep"/> (cancelling decodes still in
-    /// flight for them) and starts preloading any of them not yet cached in the background
+    /// flight for them) and starts preloading any of them not yet cached in the background, incl.
+    /// their full-quality version
     /// ("Zusätzliche Bilder nach Bedarf vorladen"), in list order - most important path first.
     /// </summary>
     void UpdateWindow(IReadOnlyList<string> pathsToKeep);

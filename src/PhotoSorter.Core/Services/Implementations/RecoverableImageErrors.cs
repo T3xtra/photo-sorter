@@ -20,8 +20,8 @@ internal static class RecoverableImageErrors
     /// <see cref="UnauthorizedAccessException"/> is deliberately separate - it does NOT derive
     /// from <see cref="IOException"/> - and covers permission-denied/locked files.
     /// Unrecognized formats and corrupted content surface as <see cref="InvalidDataException"/>
-    /// (see <c>ImageCodec</c>) - despite its namespace not an <see cref="IOException"/>. <see cref="NotSupportedException"/> covers RAW
-    /// files whose embedded preview couldn't be extracted (<see cref="RawPreviewReader"/>).
+    /// (see <see cref="ImageCodec"/>, <see cref="RawFileReader"/>) - despite its namespace not an
+    /// <see cref="IOException"/>.
     /// </summary>
     public static bool IsRecoverable(Exception ex) =>
         ex is IOException or UnauthorizedAccessException or NotSupportedException or InvalidDataException;

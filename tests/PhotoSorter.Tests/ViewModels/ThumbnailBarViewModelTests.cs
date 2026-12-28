@@ -142,7 +142,10 @@ public sealed class ThumbnailBarViewModelTests
 
         project.SetImages([MakeImage("locked.jpg")]);
         project.RaiseProjectChanged();
-        await Task.Delay(100);
+        for (var i = 0; i < 100 && !sut.Thumbnails.Single().HasError; i++)
+        {
+            await Task.Delay(20);
+        }
 
         Assert.True(sut.Thumbnails.Single().HasError);
     }

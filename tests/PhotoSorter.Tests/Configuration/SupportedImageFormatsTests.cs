@@ -13,6 +13,9 @@ public sealed class SupportedImageFormatsTests
     [InlineData("photo.tif")]
     [InlineData("photo.TIFF")]
     [InlineData("photo.gif")]
+    [InlineData("photo.HEIC")]
+    [InlineData("photo.hif")]
+    [InlineData("photo.avif")]
     public void IsSupported_ForKnownExtensions_ReturnsTrue(string fileName)
     {
         Assert.True(SupportedImageFormats.IsSupported(fileName));
@@ -33,6 +36,8 @@ public sealed class SupportedImageFormatsTests
     [InlineData("photo.CR3")]
     [InlineData("photo.nef")]
     [InlineData("photo.arw")]
+    [InlineData("DSC01234.ARW")]
+    [InlineData("photo.raw")]
     [InlineData("photo.raf")]
     [InlineData("photo.dng")]
     [InlineData("photo.orf")]

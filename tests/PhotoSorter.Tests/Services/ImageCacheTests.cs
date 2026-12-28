@@ -108,4 +108,60 @@ public sealed class ImageCacheTests
         await sut.GetAsync("/previous.jpg");
         Assert.Contains("/previous.jpg", decoder.RequestedPaths);
     }
+
+    [Fact]
+    public async Task UpdateWindow_PreloadsFullQuality_WhichIsThenServedFromCache()
+    {
+        var decoder = new FakeImageDecoder { FullQualityResult = [7] };
+        var sut = new ImageCache(decoder, NullLogger<ImageCache>.Instance);
+
+        sut.UpdateWindow(["/a.arw", "/b.arw"]);
+
+        Assert.Equal([7], await sut.GetFullQualityAsync("/a.arw"));
+        Assert.Equal([7], await sut.GetFullQualityAsync("/b.arw"));
+        Assert.Equal(["/a.arw", "/b.arw"], decoder.FullQualityRequests.Order());
+    }
+
+    [Fact]
+    public async Task GetFullQualityAsync_TakesPriorityOverPreloading()
+    {
+        var gate = new TaskCompletionSource();
+        var decoder = new FakeImageDecoder { FullQualityResult = [7], FullQualityGate = gate };
+        var sut = new ImageCache(decoder, NullLogger<ImageCache>.Instance);
+        var window = Enumerable.Range(0, 10).Select(i => $"/{i}.arw").ToList();
+        var workers = Math.Clamp(Environment.ProcessorCount / 4, 1, 3);
+
+        sut.UpdateWindow(window);
+        Assert.True(SpinWait.SpinUntil(() => decoder.FullQualityRequests.Count == workers, 5000));
+        var urgent = sut.GetFullQualityAsync("/9.arw");
+        gate.SetResult();
+        await urgent;
+
+        // Only what was already running, plus what other workers picked up at the same moment, may come first.
+        Assert.InRange(decoder.FullQualityRequests.ToList().IndexOf("/9.arw"), workers, (2 * workers) - 1);
+    }
+
+    [Fact]
+    public async Task UpdateWindow_CancelsFullQualityLoadsOfEvictedImages()
+    {
+        var decoder = new FakeImageDecoder { FullQualityGate = new TaskCompletionSource() };
+        var sut = new ImageCache(decoder, NullLogger<ImageCache>.Instance);
+        var pending = sut.GetFullQualityAsync("/a.arw");
+
+        sut.UpdateWindow([]);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending);
+    }
+
+    [Fact]
+    public async Task GetFullQualityAsync_AfterFailure_Retries()
+    {
+        var decoder = new FakeImageDecoder { FullQualityResult = [7], FullQualityExceptionToThrow = new IOException("locked") };
+        var sut = new ImageCache(decoder, NullLogger<ImageCache>.Instance);
+        await Assert.ThrowsAsync<IOException>(() => sut.GetFullQualityAsync("/a.arw"));
+
+        decoder.FullQualityExceptionToThrow = null;
+
+        Assert.Equal([7], await sut.GetFullQualityAsync("/a.arw"));
+    }
 }

@@ -107,10 +107,10 @@ public sealed class ImageViewerViewModelTests
         sut.NextImageCommand.Execute(null);
         await Task.Delay(50);
 
-        // Radius 2 around index 1 (img1) spans img0..img3, listed nearest-first so the cache
+        // Radius 5 around index 1 (img1) spans all images, listed nearest-first so the cache
         // decodes the current image before its neighbours.
         var lastWindow = cache.WindowUpdates[^1];
-        Assert.Equal(["/img1.jpg", "/img2.jpg", "/img0.jpg", "/img3.jpg"], lastWindow);
+        Assert.Equal(["/img1.jpg", "/img2.jpg", "/img0.jpg", "/img3.jpg", "/img4.jpg"], lastWindow);
     }
 
     [Fact]
@@ -177,5 +177,45 @@ public sealed class ImageViewerViewModelTests
         Assert.False(sut.HasImageLoadError);
         Assert.Null(sut.ImageLoadErrorMessage);
         Assert.Equal(cache.Result, sut.CurrentImageBytes);
+    }
+
+    [Fact]
+    public async Task FullQuality_IsShownOnceReady_AndIsReplacedOnNavigation()
+    {
+        var (sut, _, cache) = await CreateLoadedSutAsync();
+        Assert.Null(sut.FullQualityImageBytes); // the preview already is full quality
+
+        cache.FullQualityResult = [7, 7];
+        sut.NextImageCommand.Execute(null);
+        Assert.Equal(cache.Result, sut.CurrentImageBytes);
+        Assert.Equal(cache.FullQualityResult, sut.FullQualityImageBytes);
+
+        cache.FullQualityResult = null;
+        sut.NextImageCommand.Execute(null);
+        Assert.Null(sut.FullQualityImageBytes);
+    }
+
+    [Fact]
+    public async Task FullQuality_WhenItFails_KeepsShowingThePreview()
+    {
+        var (sut, _, cache) = await CreateLoadedSutAsync();
+        cache.FullQualityExceptionToThrow = new InvalidDataException();
+
+        sut.NextImageCommand.Execute(null);
+
+        Assert.Equal(cache.Result, sut.CurrentImageBytes);
+        Assert.False(sut.HasImageLoadError);
+    }
+
+    [Fact]
+    public async Task Navigation_KeepsFiveImagesInBothDirectionsCached_NearestFirst()
+    {
+        var (sut, project, cache) = await CreateLoadedSutAsync(20);
+
+        project.MoveTo(10);
+
+        Assert.Equal(
+            ["/img10.jpg", "/img11.jpg", "/img9.jpg", "/img12.jpg", "/img8.jpg", "/img13.jpg", "/img7.jpg", "/img14.jpg", "/img6.jpg", "/img15.jpg", "/img5.jpg"],
+            cache.WindowUpdates[^1]);
     }
 }
