@@ -61,6 +61,16 @@ enthalten keine Code-Signatur, daher beim ersten Start:
 - **Linux**: `chmod +x PhotoSorter.App` falls die Ausführungsrechte beim
   Entpacken verloren gehen.
 
+## Unterstützte Formate
+
+- **Standard:** JPEG, PNG, WebP, BMP, TIFF, GIF, HEIC/HEIF, AVIF, JPEG XL, JPEG 2000
+- **RAW:** Sony (ARW, SR2, SRF), Canon (CR2, CR3, CRW), Nikon (NEF, NRW),
+  Fujifilm (RAF), Adobe (DNG), Olympus (ORF), Panasonic (RW2, RAW), Pentax
+  (PEF), Samsung (SRW), Leica (RWL), Hasselblad (3FR), Epson (ERF), Phase One (IIQ)
+
+Hochformatfotos werden anhand der Kameraangabe in der Datei automatisch richtig
+herum angezeigt; die Dateien selbst bleiben unverändert.
+
 ## Projektstruktur
 
 | Projekt | Inhalt |
@@ -83,11 +93,12 @@ liegen plattformabhängig unter dem Anwendungsdatenverzeichnis (z. B. macOS:
 
 ## Bekannte Einschränkungen
 
-- RAW-Vorschau basiert auf dem eingebetteten JPEG-Preview (kein volles
-  Demosaicing). Für die Formate CR3 und RW2 kann diese Vorschau mit der
-  verwendeten Bibliothek nicht extrahiert werden (Dateien werden erkannt,
-  aber ohne Bildvorschau angezeigt) – siehe
-  [docs/architecture-decisions.md](docs/architecture-decisions.md), Punkt 22.
+- Bei RAW-Dateien erscheint sofort die in der Datei eingebettete Vorschau.
+  Ist diese kleiner als das Sensorbild (z. B. bei vielen Sony-Kameras),
+  ersetzt die App sie automatisch durch das voll entwickelte Bild. Beim
+  ersten Bild dauert das ca. 1–2 Sekunden, die nächsten und vorherigen fünf
+  Bilder werden im Hintergrund vorgeladen – siehe
+  [docs/architecture-decisions.md](docs/architecture-decisions.md), Punkt 40.
 - Auf Plattformen ohne systemeigenen Papierkorb-Mechanismus (z. B. Linux
   ohne Desktop-Trash-Helper) löscht "Papierkorb" endgültig statt in einen
   Papierkorb zu verschieben – siehe Punkt 18.

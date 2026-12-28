@@ -7,8 +7,7 @@ namespace PhotoSorter.Core.Configuration;
 
 /// <summary>
 /// Single source of truth for which file extensions PhotoSorter recognizes as images, and which
-/// of those are RAW (decoded via their embedded preview - see <c>RawPreviewImageDecoder</c>,
-/// Phase 14 - rather than full demosaicing).
+/// of those are RAW (read via LibRaw - see <c>RawPreviewImageDecoder</c>).
 /// </summary>
 public static class SupportedImageFormats
 {
@@ -18,19 +17,22 @@ public static class SupportedImageFormats
         ".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tif", ".tiff",
     };
 
-    /// <summary>Optional formats supported without an additional decoder.</summary>
+    /// <summary>Further standard formats, incl. HEIC/HEIF (.hif is what Sony and Canon cameras write), AVIF, JPEG XL and JPEG 2000.</summary>
     public static readonly IReadOnlySet<string> Optional = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
-        ".gif",
+        ".gif", ".jpe", ".jfif", ".heic", ".heif", ".hif", ".avif", ".jxl", ".jp2",
     };
 
     /// <summary>
-    /// Optional RAW formats (SoftwareDesign.md: "RAW-Dateien sollen mindestens über das
-    /// eingebettete Preview angezeigt werden"). Canon, Nikon, Sony, Fuji, Olympus, Panasonic, Adobe DNG.
+    /// Camera RAW formats, one line each: Sony, Canon, Nikon, then Fujifilm, Adobe DNG, OM/Olympus,
+    /// Panasonic, Pentax, Samsung, Leica, Hasselblad, Epson, Phase One and generic .raw.
     /// </summary>
     public static readonly IReadOnlySet<string> Raw = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
-        ".cr2", ".cr3", ".nef", ".arw", ".raf", ".dng", ".orf", ".rw2",
+        ".arw", ".araw", ".sr2", ".srf",
+        ".cr2", ".cr3", ".crw",
+        ".nef", ".nrw",
+        ".raf", ".dng", ".orf", ".rw2", ".pef", ".srw", ".rwl", ".3fr", ".erf", ".iiq", ".raw",
     };
 
     public static readonly IReadOnlySet<string> All =

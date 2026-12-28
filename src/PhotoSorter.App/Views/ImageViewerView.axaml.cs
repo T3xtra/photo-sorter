@@ -8,6 +8,8 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Platform;
+using PhotoSorter.Core.Services.Implementations;
 using PhotoSorter.Core.ViewModels;
 using SkiaSharp;
 
@@ -34,6 +36,8 @@ public partial class ImageViewerView : UserControl
 
     /// <summary>Incremented per decode request so a slower, superseded decode never replaces a newer one.</summary>
     private int _decodeVersion;
+
+    private Task _previewLoad = Task.CompletedTask;
 
     public ImageViewerView()
     {
@@ -74,12 +78,17 @@ public partial class ImageViewerView : UserControl
             case nameof(ImageViewerViewModel.CurrentImageBytes):
                 ShowCurrentImage();
                 break;
+            case nameof(ImageViewerViewModel.FullQualityImageBytes):
+                _ = ShowFullQualityAsync();
+                break;
             case nameof(ImageViewerViewModel.ZoomFactor):
                 ApplyZoom();
                 break;
             case nameof(ImageViewerViewModel.ZoomMode):
                 ApplyZoom();
-                if (ViewModel is { ZoomMode: ZoomMode.Manual, CurrentImageBytes: { } bytes } && !_bitmapIsFullResolution)
+                if (ViewModel is { ZoomMode: ZoomMode.Manual } manual
+                    && (manual.FullQualityImageBytes ?? manual.CurrentImageBytes) is { } bytes
+                    && !_bitmapIsFullResolution)
                 {
                     // Zooming in needs native pixels; the screen-sized bitmap is swapped for a full one.
                     _ = LoadBitmapAsync(bytes, fullResolution: true);
@@ -101,11 +110,29 @@ public partial class ImageViewerView : UserControl
 
         if (ViewModel?.CurrentImageBytes is { } bytes)
         {
-            _ = LoadBitmapAsync(bytes, fullResolution: ViewModel.ZoomMode == ZoomMode.Manual);
+            _previewLoad = LoadBitmapAsync(bytes, fullResolution: ViewModel.ZoomMode == ZoomMode.Manual);
         }
         else
         {
             _decodeVersion++;
+        }
+    }
+
+    /// <summary>
+    /// Replaces the preview by the sharp version. Lets the preview, which decodes much faster, appear
+    /// first - otherwise an already preloaded sharp version would leave the canvas empty for longer.
+    /// </summary>
+    private async Task ShowFullQualityAsync()
+    {
+        if (ViewModel?.FullQualityImageBytes is not { } bytes)
+        {
+            return;
+        }
+
+        await _previewLoad;
+        if (ViewModel is { } viewModel && ReferenceEquals(viewModel.FullQualityImageBytes, bytes))
+        {
+            await LoadBitmapAsync(bytes, fullResolution: viewModel.ZoomMode == ZoomMode.Manual);
         }
     }
 
@@ -133,9 +160,17 @@ public partial class ImageViewerView : UserControl
             return;
         }
 
+        var previousPixelWidth = _imagePixelSize.Width;
         _imagePixelSize = imagePixelSize;
         _bitmapIsFullResolution = bitmap.PixelSize.Width >= imagePixelSize.Width;
         ReplaceBitmap(bitmap);
+
+        // The full-quality version has more native pixels than the preview it replaces; keep the size on screen.
+        if (previousPixelWidth > 0 && ViewModel is { ZoomMode: ZoomMode.Manual } viewModel)
+        {
+            viewModel.ZoomFactor *= (double)previousPixelWidth / imagePixelSize.Width;
+        }
+
         ApplyZoom();
     }
 
@@ -147,7 +182,19 @@ public partial class ImageViewerView : UserControl
     {
         using var codec = SKCodec.Create(new MemoryStream(bytes))
             ?? throw new InvalidDataException("Unsupported image data.");
-        var imagePixelSize = new PixelSize(codec.Info.Width, codec.Info.Height);
+        var imagePixelSize = ImageCodec.SwapsDimensions(codec.EncodedOrigin)
+            ? new PixelSize(codec.Info.Height, codec.Info.Width)
+            : new PixelSize(codec.Info.Width, codec.Info.Height);
+
+        // Avalonia ignores the orientation, so e.g. portrait photos would lie on their side.
+        if (codec.EncodedOrigin != SKEncodedOrigin.TopLeft)
+        {
+            using var upright = ImageCodec.Decode(bytes, maxWidth == int.MaxValue ? null : maxWidth);
+            var format = upright.ColorType == SKColorType.Rgba8888 ? PixelFormats.Rgba8888 : PixelFormats.Bgra8888;
+            var uprightBitmap = new Bitmap(
+                format, AlphaFormat.Premul, upright.GetPixels(), new PixelSize(upright.Width, upright.Height), new Vector(96, 96), upright.RowBytes);
+            return (uprightBitmap, imagePixelSize);
+        }
 
         using var stream = new MemoryStream(bytes);
         var bitmap = imagePixelSize.Width > maxWidth

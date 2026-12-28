@@ -27,4 +27,9 @@ public sealed class CompositeImageDecoder : IImageDecoder
         SupportedImageFormats.IsRaw(filePath)
             ? _rawDecoder.LoadDisplayBytesAsync(filePath, cancellationToken)
             : _standardDecoder.LoadDisplayBytesAsync(filePath, cancellationToken);
+
+    public Task<byte[]?> LoadFullQualityBytesAsync(string filePath, CancellationToken cancellationToken = default) =>
+        SupportedImageFormats.IsRaw(filePath)
+            ? _rawDecoder.LoadFullQualityBytesAsync(filePath, cancellationToken)
+            : _standardDecoder.LoadFullQualityBytesAsync(filePath, cancellationToken);
 }

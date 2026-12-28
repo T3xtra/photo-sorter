@@ -51,6 +51,7 @@
                  pixel from the top-left corner), which made zoom and swipe rotation pivot there. -->
             <Image Name="DisplayedImage"
                    Stretch="Uniform"
+                   RenderOptions.BitmapInterpolationMode="HighQuality"
                    HorizontalAlignment="Center"
                    VerticalAlignment="Center"
                    RenderTransformOrigin="50%,50%">

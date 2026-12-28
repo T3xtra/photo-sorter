@@ -34,9 +34,10 @@ public sealed partial class ImageViewerViewModel : ViewModelBase
     /// <summary>
     /// Beyond the mandatory previous/current/next (SoftwareDesign.md), preload this many more on
     /// each side ("Zusätzliche Bilder nach Bedarf vorladen") - keeps quick repeated navigation
-    /// smooth without caching the entire project for very large sets.
+    /// smooth without caching the entire project for very large sets. Large enough that a RAW file is
+    /// usually developed (about a second each) before the user gets there.
     /// </summary>
-    private const int PreloadRadius = 2;
+    private const int PreloadRadius = 5;
 
     private readonly IProjectService _projectService;
     private readonly IImageCache _imageCache;
@@ -49,6 +50,13 @@ public sealed partial class ImageViewerViewModel : ViewModelBase
     /// <summary>Encoded (JPEG/PNG/...) bytes of the current image; the View decodes them off the UI thread.</summary>
     [ObservableProperty]
     private byte[]? _currentImageBytes;
+
+    /// <summary>
+    /// Follows <see cref="CurrentImageBytes"/> once the full-quality version of the current image is
+    /// ready; stays null if those bytes already are full quality.
+    /// </summary>
+    [ObservableProperty]
+    private byte[]? _fullQualityImageBytes;
 
     /// <summary>
     /// Set when the current image failed to load (corrupted file, missing file, permission
@@ -339,6 +347,7 @@ public sealed partial class ImageViewerViewModel : ViewModelBase
         _loadCancellation?.Cancel();
         var cancellation = new CancellationTokenSource();
         _loadCancellation = cancellation;
+        FullQualityImageBytes = null;
 
         var index = _projectService.CurrentIndex;
         var images = _projectService.Current.Images;
@@ -372,6 +381,30 @@ public sealed partial class ImageViewerViewModel : ViewModelBase
             _logger.LogWarning(ex, "Failed to decode image {Path}.", image.FullPath);
             CurrentImageBytes = null;
             ImageLoadErrorMessage = DescribeLoadError(image.FileName, ex);
+            return;
+        }
+
+        await LoadFullQualityAsync(image, cancellation.Token);
+    }
+
+    private async Task LoadFullQualityAsync(ImageFile image, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var bytes = await _imageCache.GetFullQualityAsync(image.FullPath, cancellationToken);
+            if (!cancellationToken.IsCancellationRequested)
+            {
+                FullQualityImageBytes = bytes;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Superseded by a newer navigation; nothing to do.
+        }
+        catch (Exception ex) when (RecoverableImageErrors.IsRecoverable(ex))
+        {
+            // The preview stays on screen, so this isn't worth an error message.
+            _logger.LogWarning(ex, "Failed to load {Path} in full quality.", image.FullPath);
         }
     }
 

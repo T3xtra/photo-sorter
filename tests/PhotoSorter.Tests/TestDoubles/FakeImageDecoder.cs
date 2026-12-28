@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -45,5 +47,26 @@ public sealed class FakeImageDecoder : IImageDecoder
         }
 
         return Result;
+    }
+
+    public byte[]? FullQualityResult { get; set; }
+
+    /// <summary>When set, full-quality loads wait for this to complete.</summary>
+    public TaskCompletionSource? FullQualityGate { get; set; }
+
+    public Exception? FullQualityExceptionToThrow { get; set; }
+
+    /// <summary>In the order the loads were started.</summary>
+    public ConcurrentQueue<string> FullQualityRequests { get; } = [];
+
+    public async Task<byte[]?> LoadFullQualityBytesAsync(string filePath, CancellationToken cancellationToken = default)
+    {
+        FullQualityRequests.Enqueue(filePath);
+        if (FullQualityGate is not null)
+        {
+            await FullQualityGate.Task.WaitAsync(cancellationToken);
+        }
+
+        return FullQualityExceptionToThrow is null ? FullQualityResult : throw FullQualityExceptionToThrow;
     }
 }

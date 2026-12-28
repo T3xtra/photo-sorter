@@ -24,60 +24,88 @@ public sealed class RawPreviewTests : IDisposable
         }
     }
 
-    private string CreateSyntheticRawFile(string fileName)
+    /// <summary>A RAW file with a 600x400 sensor and the given preview.</summary>
+    private string CreateRawFile(string fileName, byte[] previewJpeg, int previewWidth, int previewHeight)
     {
-        var jpegBytes = MinimalTiffBuilder.CreateMinimalJpegBytes();
-        var tiffBytes = MinimalTiffBuilder.BuildMinimalRawTiffWithEmbeddedJpegPreview(jpegBytes);
         var path = Path.Combine(_root, fileName);
-        File.WriteAllBytes(path, tiffBytes);
+        File.WriteAllBytes(path, MinimalRawBuilder.Build(600, 400, previewJpeg, previewWidth, previewHeight));
         return path;
     }
 
-    [Fact]
-    public void ExtractEmbeddedPreview_FindsTheEmbeddedJpegBytes()
+    [Theory]
+    [InlineData("sample.arw")]
+    [InlineData("DSC [1] %d.ARW")] // characters Magick would interpret in a path
+    public async Task RawPreviewImageDecoder_ReturnsEmbeddedJpegWithoutReencoding(string fileName)
     {
-        var jpegBytes = MinimalTiffBuilder.CreateMinimalJpegBytes();
-        var tiffBytes = MinimalTiffBuilder.BuildMinimalRawTiffWithEmbeddedJpegPreview(jpegBytes);
-        var path = Path.Combine(_root, "sample.cr2");
-        File.WriteAllBytes(path, tiffBytes);
+        var preview = MinimalRawBuilder.CreateJpeg(150, 100);
+        var path = CreateRawFile(fileName, preview, 150, 100);
 
-        var extracted = RawPreviewReader.ExtractEmbeddedPreview(path);
+        var bytes = await new RawPreviewImageDecoder().LoadDisplayBytesAsync(path);
 
-        Assert.Equal(jpegBytes, extracted);
+        // No re-encode, so no quality loss: the same image data, only the JFIF header (first 20 bytes)
+        // is replaced by an EXIF one.
+        Assert.Equal(preview[20..], bytes[^(preview.Length - 20)..]);
     }
 
     [Fact]
-    public void ExtractEmbeddedPreview_WhenNoThumbnailPresent_Throws()
+    public async Task RawPreviewImageDecoder_WithReducedPreview_DevelopsFullResolution()
     {
-        var path = Path.Combine(_root, "no-preview.cr2");
-        // A file MetadataExtractor can't parse as TIFF at all - no ExifThumbnailDirectory possible.
-        File.WriteAllBytes(path, [1, 2, 3, 4]);
+        var path = CreateRawFile("sample.arw", MinimalRawBuilder.CreateJpeg(150, 100), 150, 100);
 
-        Assert.Throws<NotSupportedException>(() => RawPreviewReader.ExtractEmbeddedPreview(path));
+        var bytes = await new RawPreviewImageDecoder().LoadFullQualityBytesAsync(path);
+
+        Assert.NotNull(bytes);
+        Assert.Equal((600, 400, SKEncodedImageFormat.Jpeg), TestImages.Inspect(bytes));
     }
 
     [Fact]
-    public async Task RawPreviewImageDecoder_ReturnsEmbeddedJpegUnchanged()
+    public async Task RawPreviewImageDecoder_WithFullSizePreview_HasNoSeparateFullQualityVersion()
     {
-        var path = CreateSyntheticRawFile("sample.nef");
-        var sut = new RawPreviewImageDecoder();
+        var path = CreateRawFile("sample.arw", MinimalRawBuilder.CreateJpeg(592, 392), 592, 392);
 
-        var bytes = await sut.LoadDisplayBytesAsync(path);
+        Assert.Null(await new RawPreviewImageDecoder().LoadFullQualityBytesAsync(path));
+    }
 
-        // No re-encode: the embedded preview is already displayable (the old PNG round trip cost seconds per image).
-        Assert.Equal(MinimalTiffBuilder.CreateMinimalJpegBytes(), bytes);
+    [Fact]
+    public async Task RawPreviewImageDecoder_ForUnreadableFile_ThrowsInvalidDataException()
+    {
+        var path = Path.Combine(_root, "broken.arw");
+        await File.WriteAllBytesAsync(path, [1, 2, 3, 4]);
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => new RawPreviewImageDecoder().LoadDisplayBytesAsync(path));
+    }
+
+    [Fact]
+    public async Task RawPreviewImageDecoder_ForMissingFile_ThrowsFileNotFoundException()
+    {
+        var path = Path.Combine(_root, "missing.arw");
+
+        await Assert.ThrowsAsync<FileNotFoundException>(() => new RawPreviewImageDecoder().LoadDisplayBytesAsync(path));
     }
 
     [Fact]
     public async Task RawThumbnailGenerator_ProducesResizedPng()
     {
-        var path = CreateSyntheticRawFile("sample.arw");
-        var sut = new RawThumbnailGenerator();
+        var path = CreateRawFile("sample.arw", MinimalRawBuilder.CreateJpeg(300, 150), 300, 150);
 
-        var pngBytes = await sut.GenerateAsync(path);
+        var pngBytes = await new RawThumbnailGenerator().GenerateAsync(path);
 
-        var (width, height, format) = TestImages.Inspect(pngBytes);
-        Assert.True(width <= 100 && height <= 100);
-        Assert.Equal(SKEncodedImageFormat.Png, format);
+        Assert.Equal((100, 50, SKEncodedImageFormat.Png), TestImages.Inspect(pngBytes));
+    }
+
+    [Fact]
+    public async Task PortraitRaw_IsUprightInEveryStage()
+    {
+        var path = Path.Combine(_root, "portrait.arw");
+        await File.WriteAllBytesAsync(path, MinimalRawBuilder.Build(600, 400, MinimalRawBuilder.CreateJpeg(150, 100), 150, 100, orientation: 6));
+        var sut = new RawPreviewImageDecoder();
+
+        using var preview = ImageCodec.Decode(await sut.LoadDisplayBytesAsync(path), maxSize: null);
+        using var full = ImageCodec.Decode((await sut.LoadFullQualityBytesAsync(path))!, maxSize: null);
+        var thumbnail = TestImages.Inspect(await new RawThumbnailGenerator().GenerateAsync(path));
+
+        Assert.Equal((100, 150), (preview.Width, preview.Height));
+        Assert.Equal((400, 600), (full.Width, full.Height));
+        Assert.True(thumbnail.Height > thumbnail.Width);
     }
 }

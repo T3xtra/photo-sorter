@@ -24,5 +24,19 @@ public sealed class FakeImageCache : IImageCache
         return ExceptionToThrow is not null ? Task.FromException<byte[]>(ExceptionToThrow) : Task.FromResult(Result);
     }
 
+    public byte[]? FullQualityResult { get; set; }
+
+    public Exception? FullQualityExceptionToThrow { get; set; }
+
+    public List<string> FullQualityRequests { get; } = [];
+
+    public Task<byte[]?> GetFullQualityAsync(string path, CancellationToken cancellationToken = default)
+    {
+        FullQualityRequests.Add(path);
+        return FullQualityExceptionToThrow is not null
+            ? Task.FromException<byte[]?>(FullQualityExceptionToThrow)
+            : Task.FromResult(FullQualityResult);
+    }
+
     public void UpdateWindow(IReadOnlyList<string> pathsToKeep) => WindowUpdates.Add(pathsToKeep);
 }

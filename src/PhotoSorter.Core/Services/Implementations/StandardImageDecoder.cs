@@ -14,4 +14,8 @@ public sealed class StandardImageDecoder : IImageDecoder
         cancellationToken.ThrowIfCancellationRequested();
         return ImageCodec.EnsureDisplayable(bytes);
     }
+
+    /// <summary>The display bytes already are the full image.</summary>
+    public Task<byte[]?> LoadFullQualityBytesAsync(string filePath, CancellationToken cancellationToken = default) =>
+        Task.FromResult<byte[]?>(null);
 }

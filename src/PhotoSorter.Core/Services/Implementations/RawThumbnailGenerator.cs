@@ -9,6 +9,8 @@ public sealed class RawThumbnailGenerator : IThumbnailGenerator
 {
     public Task<byte[]> GenerateAsync(string filePath, CancellationToken cancellationToken = default) =>
         Task.Run(
-            () => ImageCodec.CreateThumbnailPng(RawPreviewReader.ExtractEmbeddedPreview(filePath), StandardThumbnailGenerator.ThumbnailSize),
+            () => ImageCodec.CreateThumbnailPng(
+                RawFileReader.ReadPreview(filePath) ?? RawFileReader.Develop(filePath),
+                StandardThumbnailGenerator.ThumbnailSize),
             cancellationToken);
 }

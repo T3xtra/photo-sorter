@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Threading.Tasks;
+using ImageMagick;
 using PhotoSorter.Core.Services.Implementations;
 using SkiaSharp;
 
@@ -54,6 +55,36 @@ public sealed class StandardImageDecoderTests : IDisposable
         var bytes = await sut.LoadDisplayBytesAsync(path);
 
         Assert.Equal((4, 3, SKEncodedImageFormat.Jpeg), TestImages.Inspect(bytes));
+    }
+
+    [Theory] // Not decodable by Avalonia/Skia. HEIC takes the same path, but Magick can't write a sample.
+    [InlineData(MagickFormat.Avif)]
+    [InlineData(MagickFormat.Jxl)]
+    [InlineData(MagickFormat.Jp2)]
+    public async Task LoadDisplayBytesAsync_ReencodesModernFormatsAsJpeg(MagickFormat format)
+    {
+        var path = Path.Combine(_root, "sample");
+        using (var image = new MagickImage(MagickColors.CornflowerBlue, 64, 48))
+        {
+            await image.WriteAsync(path, format);
+        }
+
+        var bytes = await new StandardImageDecoder().LoadDisplayBytesAsync(path);
+
+        Assert.Equal((64, 48, SKEncodedImageFormat.Jpeg), TestImages.Inspect(bytes));
+        using var decoded = SKBitmap.Decode(bytes);
+        var pixel = decoded.GetPixel(32, 24);
+        Assert.InRange(pixel.Red, 90, 110);
+        Assert.InRange(pixel.Blue, 227, 247);
+    }
+
+    [Fact]
+    public async Task LoadDisplayBytesAsync_ForSvgContent_IsRejected()
+    {
+        var path = Path.Combine(_root, "disguised.heic");
+        await File.WriteAllTextAsync(path, """<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>""");
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => new StandardImageDecoder().LoadDisplayBytesAsync(path));
     }
 
     [Fact]

@@ -19,6 +19,17 @@ public sealed class ImageCache : IImageCache
     private readonly SemaphoreSlim _decodeSlots = new(MaxConcurrentDecodes);
 
     /// <summary>
+    /// Developing a RAW file takes about a second and some 100 MB, so
+    /// this scales with the machine instead of slowing down a small one.
+    /// </summary>
+    private static readonly int MaxFullQualityWorkers = Math.Clamp(Environment.ProcessorCount / 4, 1, 3);
+
+    /// <summary>Paths to load in full quality, most important first; guarded by <see cref="_lock"/>.</summary>
+    private List<string> _fullQualityOrder = [];
+
+    private int _fullQualityWorkers;
+
+    /// <summary>
     /// Holds the decode task rather than its result, so a request for an image that is still being
     /// preloaded awaits that same work instead of starting a second decode of the same file.
     /// </summary>
@@ -44,6 +55,29 @@ public sealed class ImageCache : IImageCache
         return entry.Task.WaitAsync(cancellationToken);
     }
 
+    public Task<byte[]?> GetFullQualityAsync(string path, CancellationToken cancellationToken = default)
+    {
+        Task<byte[]?> task;
+        lock (_lock)
+        {
+            var entry = GetOrStart(path);
+
+            // Failures are not cached, so the image is retried like a failed preview.
+            if (entry.FullQuality.Task.IsFaulted)
+            {
+                entry.FullQuality = Entry.NewCompletionSource();
+                entry.FullQualityStarted = false;
+            }
+
+            _fullQualityOrder.Remove(path);
+            _fullQualityOrder.Insert(0, path);
+            StartFullQualityWorkers();
+            task = entry.FullQuality.Task;
+        }
+
+        return task.WaitAsync(cancellationToken);
+    }
+
     public void UpdateWindow(IReadOnlyList<string> pathsToKeep)
     {
         var keep = new HashSet<string>(pathsToKeep);
@@ -53,6 +87,7 @@ public sealed class ImageCache : IImageCache
             foreach (var key in _entries.Keys.Where(k => !keep.Contains(k)).ToList())
             {
                 _entries[key].Cancellation.Cancel();
+                _entries[key].FullQuality.TrySetCanceled();
                 _entries.Remove(key);
             }
 
@@ -61,6 +96,58 @@ public sealed class ImageCache : IImageCache
             foreach (var path in pathsToKeep)
             {
                 GetOrStart(path);
+            }
+
+            _fullQualityOrder = [.. pathsToKeep];
+            StartFullQualityWorkers();
+        }
+    }
+
+    /// <remarks>Must be called while holding <see cref="_lock"/>.</remarks>
+    private void StartFullQualityWorkers()
+    {
+        for (; _fullQualityWorkers < MaxFullQualityWorkers; _fullQualityWorkers++)
+        {
+            _ = Task.Run(LoadFullQualityImagesAsync);
+        }
+    }
+
+    /// <summary>
+    /// Loads pending full-quality images until none is left. Picks the most important one anew each
+    /// time (rather than queueing), so navigating immediately reprioritizes the work.
+    /// </summary>
+    private async Task LoadFullQualityImagesAsync()
+    {
+        while (true)
+        {
+            string? path;
+            Entry entry;
+            lock (_lock)
+            {
+                path = _fullQualityOrder.Find(p => _entries.TryGetValue(p, out var e) && !e.FullQualityStarted);
+                if (path is null)
+                {
+                    _fullQualityWorkers--;
+                    return;
+                }
+
+                entry = _entries[path];
+                entry.FullQualityStarted = true;
+            }
+
+            try
+            {
+                var bytes = await _decoder.LoadFullQualityBytesAsync(path, entry.Cancellation.Token).ConfigureAwait(false);
+                entry.FullQuality.TrySetResult(bytes);
+            }
+            catch (OperationCanceledException)
+            {
+                entry.FullQuality.TrySetCanceled();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Failed to load {Path} in full quality.", path);
+                entry.FullQuality.TrySetException(ex);
             }
         }
     }
@@ -121,5 +208,14 @@ public sealed class ImageCache : IImageCache
         }
     }
 
-    private sealed record Entry(Task<byte[]> Task, CancellationTokenSource Cancellation);
+    private sealed record Entry(Task<byte[]> Task, CancellationTokenSource Cancellation)
+    {
+        /// <summary>Completed by a worker (see <see cref="LoadFullQualityImagesAsync"/>); replaced only while holding <see cref="_lock"/>.</summary>
+        public TaskCompletionSource<byte[]?> FullQuality { get; set; } = NewCompletionSource();
+
+        public bool FullQualityStarted { get; set; }
+
+        /// <summary>Asynchronous continuations keep callers' code off the workers and out of <see cref="_lock"/>.</summary>
+        public static TaskCompletionSource<byte[]?> NewCompletionSource() => new(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
 }
