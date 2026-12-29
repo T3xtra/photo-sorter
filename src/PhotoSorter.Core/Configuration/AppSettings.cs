@@ -14,6 +14,9 @@ public sealed class AppSettings
 
     public int WindowHeight { get; set; } = 800;
 
+    /// <summary>UI language ("de"/"en"). Null until the user picks one: the system language decides.</summary>
+    public string? Language { get; set; }
+
     /// <summary>"Animationen ein/aus" (SoftwareDesign.md).</summary>
     public bool AnimationsEnabled { get; set; } = true;
 

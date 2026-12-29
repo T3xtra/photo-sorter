@@ -1,5 +1,6 @@
 using System;
 using CommunityToolkit.Mvvm.Input;
+using PhotoSorter.Core.Localization;
 
 namespace PhotoSorter.Core.ViewModels;
 
@@ -15,6 +16,10 @@ public sealed partial class ApplyConfirmationViewModel : ViewModelBase
     public int SortedCount { get; }
 
     public int SkippedCount { get; }
+
+    public string SortedDisplay => string.Format(Localizer.Instance.Texts.SortedImages, SortedCount);
+
+    public string SkippedDisplay => string.Format(Localizer.Instance.Texts.SkippedImages, SkippedCount);
 
     /// <summary>True if "Anwenden" was chosen, false for "Abbrechen". Null until the user decides.</summary>
     public bool? Result { get; private set; }

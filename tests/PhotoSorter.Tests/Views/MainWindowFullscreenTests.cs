@@ -15,10 +15,12 @@ using PhotoSorter.Core.DependencyInjection;
 using PhotoSorter.Core.Models;
 using PhotoSorter.Core.Services.Abstractions;
 using PhotoSorter.Core.ViewModels;
+using PhotoSorter.Tests.Localization;
 using PhotoSorter.Tests.TestDoubles;
 
 namespace PhotoSorter.Tests.Views;
 
+[Collection(GlobalUiStateCollection.Name)]
 public sealed class MainWindowFullscreenTests
 {
     public static AppBuilder BuildAvaloniaApp() =>

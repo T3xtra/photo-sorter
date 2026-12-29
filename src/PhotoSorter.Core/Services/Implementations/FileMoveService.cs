@@ -4,6 +4,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
+using PhotoSorter.Core.Localization;
 using PhotoSorter.Core.Models;
 using PhotoSorter.Core.Services.Abstractions;
 
@@ -41,7 +42,7 @@ public sealed class FileMoveService : IFileMoveService
             var target = targets.GetValueOrDefault(decision.Action);
             if (target is null)
             {
-                errors.Add(new FileMoveError(decision.Image, "Kein Zielordner ausgewählt."));
+                errors.Add(new FileMoveError(decision.Image, Localizer.Instance.Texts.NoTargetFolder));
                 continue;
             }
 
@@ -60,7 +61,7 @@ public sealed class FileMoveService : IFileMoveService
                 // dialog, which surfaces as OperationCanceledException) must not abort the whole
                 // run - otherwise files moved so far would never be reported as moved.
                 _logger.LogError(ex, "Failed to move {Path}.", decision.Image.FullPath);
-                errors.Add(new FileMoveError(decision.Image, ex is OperationCanceledException ? "Abgebrochen." : ex.Message));
+                errors.Add(new FileMoveError(decision.Image, ex is OperationCanceledException ? Localizer.Instance.Texts.MoveCanceled : ex.Message));
             }
         }
 
@@ -73,7 +74,7 @@ public sealed class FileMoveService : IFileMoveService
     {
         if (!File.Exists(sourcePath))
         {
-            throw new IOException($"Datei nicht gefunden: {sourcePath}");
+            throw new IOException(string.Format(Localizer.Instance.Texts.FileNotFound, sourcePath));
         }
 
         if (target.IsTrash)

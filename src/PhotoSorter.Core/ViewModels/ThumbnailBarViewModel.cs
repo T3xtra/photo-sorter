@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Extensions.Logging;
+using PhotoSorter.Core.Localization;
 using PhotoSorter.Core.Services.Abstractions;
 using PhotoSorter.Core.Services.Implementations;
 
@@ -41,6 +42,13 @@ public sealed partial class ThumbnailBarViewModel : ViewModelBase
         _projectService.ProjectChanged += (_, _) => uiDispatcher.Post(OnProjectChanged);
         _projectService.CurrentIndexChanged += (_, _) => uiDispatcher.Post(UpdateCurrentHighlight);
         _projectService.DecisionsChanged += (_, _) => uiDispatcher.Post(RemoveDecidedThumbnails);
+        Localizer.Instance.PropertyChanged += (_, _) =>
+        {
+            foreach (var thumbnail in Thumbnails)
+            {
+                thumbnail.RefreshToolTip();
+            }
+        };
 
         // Proactively reflect any project already loaded (e.g. restored from the auto-save file
         // at startup, Phase 10) rather than only reacting to events from this point forward.

@@ -1,6 +1,7 @@
 using System;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using PhotoSorter.Core.Localization;
 using PhotoSorter.Core.Models;
 using PhotoSorter.Core.Services.Abstractions;
 
@@ -20,7 +21,7 @@ public sealed partial class HotkeyBindingViewModel : ViewModelBase
     public HotkeyBindingViewModel(HotkeyAction action, string displayName, IHotkeyService hotkeyService, Func<HotkeyAction, string> displayNameLookup)
     {
         Action = action;
-        DisplayName = displayName;
+        _displayName = displayName;
         _hotkeyService = hotkeyService;
         _displayNameLookup = displayNameLookup;
         _chord = hotkeyService.Bindings[action];
@@ -28,7 +29,8 @@ public sealed partial class HotkeyBindingViewModel : ViewModelBase
 
     public HotkeyAction Action { get; }
 
-    public string DisplayName { get; }
+    [ObservableProperty]
+    private string _displayName;
 
     [ObservableProperty]
     private HotkeyChord _chord;
@@ -68,13 +70,20 @@ public sealed partial class HotkeyBindingViewModel : ViewModelBase
         var existingAction = _hotkeyService.Resolve(chord);
         if (existingAction is not null && existingAction != Action)
         {
-            ConflictMessage = $"Bereits belegt durch \"{_displayNameLookup(existingAction.Value)}\".";
+            ConflictMessage = string.Format(Localizer.Instance.Texts.HotkeyConflict, _displayNameLookup(existingAction.Value));
             return;
         }
 
         _hotkeyService.SetBinding(Action, chord);
         Chord = chord;
         IsCapturing = false;
+        ConflictMessage = null;
+    }
+
+    /// <summary>Picks up the name in the current language; a pending conflict message is dropped.</summary>
+    internal void RefreshLanguage()
+    {
+        DisplayName = _displayNameLookup(Action);
         ConflictMessage = null;
     }
 

@@ -10,6 +10,8 @@ and .NET.
 - Files are only moved once you confirm
 - Your session is saved automatically and restored on the next start
 - Configurable hotkeys
+- English and German user interface: follows the system language, can be changed
+  under Settings → General
 
 ## Download
 

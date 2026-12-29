@@ -1110,3 +1110,22 @@ on their side. `ImageCodec.Decode` rotates the decoded bitmap; view and
 thumbnails both use this path. The bytes in the cache remain unchanged - this
 avoids another JPEG compression. Only fully developed RAW images are rotated
 before the encoding that is necessary anyway.
+
+## 42. UI language: typed texts in Core, live switching, one app for all languages
+
+- **One app instead of one package per language:** separate builds would double
+  the packages and still share settings and session.
+- **`UiTexts` instead of `.resx`:** each language is one instance of a class
+  whose properties are all `required`, so the compiler rejects a language that
+  lacks a text. Adding a language means adding an instance and listing it in
+  `Localizer.Languages`.
+- **`Localizer.Instance` is static, not a DI service:** XAML binds to it
+  directly (`{Binding Texts.X, Source={x:Static loc:Localizer.Instance}}`), and
+  its `PropertyChanged` updates all open windows without a restart. Tests that
+  switch the language run in a non-parallel xUnit collection.
+- **Default:** `AppSettings.Language` is null until the user picks a language;
+  until then German systems get German and all others English.
+- **No flags in the selection:** Windows does not render flag emojis, and a flag
+  stands for a country, not a language.
+- Log messages stay English; error texts from the operating system or .NET are
+  shown as they are.

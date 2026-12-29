@@ -1,6 +1,7 @@
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using PhotoSorter.Core.Localization;
 using PhotoSorter.Core.Models;
 using PhotoSorter.Core.Services.Abstractions;
 
@@ -23,16 +24,16 @@ public sealed partial class TargetFoldersViewModel : ViewModelBase
     private readonly ISettingsService _settingsService;
 
     [ObservableProperty]
-    private string _leftTargetDisplay = "Nicht gewählt";
+    private string _leftTargetDisplay = string.Empty;
 
     [ObservableProperty]
-    private string _rightTargetDisplay = "Nicht gewählt";
+    private string _rightTargetDisplay = string.Empty;
 
     [ObservableProperty]
-    private string _upTargetDisplay = "Nicht gewählt";
+    private string _upTargetDisplay = string.Empty;
 
     [ObservableProperty]
-    private string _downTargetDisplay = "Nicht gewählt";
+    private string _downTargetDisplay = string.Empty;
 
     public TargetFoldersViewModel(IFolderPickerService folderPicker, IProjectService projectService, ISettingsService settingsService)
     {
@@ -58,7 +59,7 @@ public sealed partial class TargetFoldersViewModel : ViewModelBase
     [RelayCommand]
     private async Task SelectLeftTargetFolderAsync()
     {
-        var path = await _folderPicker.PickFolderAsync("Linken Zielordner auswählen", _settingsService.Current.LastLeftTargetPath);
+        var path = await _folderPicker.PickFolderAsync(Localizer.Instance.Texts.PickLeftTarget, _settingsService.Current.LastLeftTargetPath);
         if (path is not null)
         {
             _projectService.SetTarget(SortAction.Left, TargetFolder.At(path));
@@ -71,7 +72,7 @@ public sealed partial class TargetFoldersViewModel : ViewModelBase
     [RelayCommand]
     private async Task SelectRightTargetAsync()
     {
-        var path = await _folderPicker.PickFolderAsync("Rechten Zielordner auswählen", _settingsService.Current.LastRightTargetPath);
+        var path = await _folderPicker.PickFolderAsync(Localizer.Instance.Texts.PickRightTarget, _settingsService.Current.LastRightTargetPath);
         if (path is not null)
         {
             _projectService.SetTarget(SortAction.Right, TargetFolder.At(path));
@@ -83,7 +84,7 @@ public sealed partial class TargetFoldersViewModel : ViewModelBase
     [RelayCommand]
     private async Task SelectUpTargetAsync()
     {
-        var path = await _folderPicker.PickFolderAsync("Oberen Zielordner auswählen", _settingsService.Current.LastUpTargetPath);
+        var path = await _folderPicker.PickFolderAsync(Localizer.Instance.Texts.PickUpTarget, _settingsService.Current.LastUpTargetPath);
         if (path is not null)
         {
             _projectService.SetTarget(SortAction.Up, TargetFolder.At(path));
@@ -95,7 +96,7 @@ public sealed partial class TargetFoldersViewModel : ViewModelBase
     [RelayCommand]
     private async Task SelectDownTargetAsync()
     {
-        var path = await _folderPicker.PickFolderAsync("Unteren Zielordner auswählen", _settingsService.Current.LastDownTargetPath);
+        var path = await _folderPicker.PickFolderAsync(Localizer.Instance.Texts.PickDownTarget, _settingsService.Current.LastDownTargetPath);
         if (path is not null)
         {
             _projectService.SetTarget(SortAction.Down, TargetFolder.At(path));
@@ -104,7 +105,7 @@ public sealed partial class TargetFoldersViewModel : ViewModelBase
         }
     }
 
-    private void UpdateTargetDisplays()
+    internal void UpdateTargetDisplays()
     {
         LeftTargetDisplay = Describe(_projectService.Current.LeftTarget);
         RightTargetDisplay = Describe(_projectService.Current.RightTarget);
@@ -114,8 +115,8 @@ public sealed partial class TargetFoldersViewModel : ViewModelBase
 
     private static string Describe(TargetFolder? target) => target switch
     {
-        null => "Nicht gewählt",
-        { IsTrash: true } => "Papierkorb",
+        null => Localizer.Instance.Texts.NotSelected,
+        { IsTrash: true } => Localizer.Instance.Texts.Trash,
         _ => target.Path!,
     };
 }

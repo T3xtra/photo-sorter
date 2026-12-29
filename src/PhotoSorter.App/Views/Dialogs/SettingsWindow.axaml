@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:PhotoSorter.Core.ViewModels"
+        xmlns:loc="using:PhotoSorter.Core.Localization"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d" d:DesignWidth="480" d:DesignHeight="620"
@@ -11,38 +12,50 @@
         MinHeight="400"
         WindowStartupLocation="CenterOwner"
         Background="{StaticResource PhotoSorterBackgroundBrush}"
-        Title="Einstellungen">
+        Title="{Binding Texts.Settings, Source={x:Static loc:Localizer.Instance}}">
 
     <Grid RowDefinitions="Auto,*,Auto" Margin="24">
         <TextBlock Grid.Row="0"
-                   Text="Einstellungen"
+                   Text="{Binding Texts.Settings, Source={x:Static loc:Localizer.Instance}}"
                    FontSize="18"
                    FontWeight="Bold"
                    Margin="0,0,0,16"
                    Foreground="{StaticResource PhotoSorterTextBrush}" />
 
         <TabControl Grid.Row="1">
-            <TabItem Header="Allgemein">
+            <TabItem Header="{Binding Texts.General, Source={x:Static loc:Localizer.Instance}}">
                 <ScrollViewer>
                     <StackPanel Margin="0,16,0,0" Spacing="20">
                         <!-- Darstellung -->
                         <StackPanel Spacing="8">
-                            <TextBlock Text="Darstellung"
+                            <TextBlock Text="{Binding Texts.Appearance, Source={x:Static loc:Localizer.Instance}}"
                                        FontSize="14"
                                        FontWeight="SemiBold"
                                        Foreground="{StaticResource PhotoSorterTextBrush}" />
 
                             <Grid ColumnDefinitions="*,Auto">
+                                <!-- Bilingual on purpose: must be findable in the "wrong" language, too. -->
+                                <TextBlock Grid.Column="0" VerticalAlignment="Center"
+                                           Text="Sprache / Language"
+                                           Foreground="{StaticResource PhotoSorterTextBrush}" />
+                                <ComboBox Grid.Column="1" MinWidth="120"
+                                          AutomationProperties.Name="Sprache / Language"
+                                          ItemsSource="{Binding Languages}"
+                                          SelectedItem="{Binding SelectedLanguage}"
+                                          DisplayMemberBinding="{Binding LanguageName, DataType=loc:UiTexts}" />
+                            </Grid>
+
+                            <Grid ColumnDefinitions="*,Auto">
                                 <TextBlock Grid.Column="0" VerticalAlignment="Center"
                                            Text="Dark Mode"
                                            Foreground="{StaticResource PhotoSorterTextBrush}"
-                                           ToolTip.Tip="PhotoSorter verwendet ausschließlich Dark Mode - siehe docs/architecture-decisions.md, Punkt 5." />
+                                           ToolTip.Tip="{Binding Texts.DarkModeTip, Source={x:Static loc:Localizer.Instance}}" />
                                 <ToggleSwitch Grid.Column="1" IsChecked="{Binding DarkModeEnabled}" IsEnabled="False" />
                             </Grid>
 
                             <Grid ColumnDefinitions="*,Auto">
                                 <TextBlock Grid.Column="0" VerticalAlignment="Center"
-                                           Text="Animationen"
+                                           Text="{Binding Texts.Animations, Source={x:Static loc:Localizer.Instance}}"
                                            Foreground="{StaticResource PhotoSorterTextBrush}" />
                                 <ToggleSwitch Grid.Column="1" IsChecked="{Binding AnimationsEnabled}" />
                             </Grid>
@@ -50,24 +63,24 @@
 
                         <!-- Ordner merken -->
                         <StackPanel Spacing="4">
-                            <TextBlock Text="Ordner merken"
+                            <TextBlock Text="{Binding Texts.RememberFolders, Source={x:Static loc:Localizer.Instance}}"
                                        FontSize="14"
                                        FontWeight="SemiBold"
                                        Foreground="{StaticResource PhotoSorterTextBrush}" />
                             <TextBlock TextWrapping="Wrap"
                                        Foreground="{StaticResource PhotoSorterTextBrush}"
                                        Opacity="0.7"
-                                       Text="Der zuletzt gewählte Quellordner sowie die vier Zielordner werden automatisch für die nächste Sitzung vorgeschlagen bzw. wiederhergestellt." />
+                                       Text="{Binding Texts.RememberFoldersInfo, Source={x:Static loc:Localizer.Instance}}" />
                         </StackPanel>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
 
-            <TabItem Header="Zielordner">
+            <TabItem Header="{Binding Texts.TargetFolders, Source={x:Static loc:Localizer.Instance}}">
                 <ScrollViewer>
                     <StackPanel Margin="0,16,0,0" Spacing="20" x:DataType="vm:SettingsViewModel">
                         <StackPanel Spacing="4" DataContext="{Binding TargetFolders}" x:DataType="vm:TargetFoldersViewModel">
-                            <TextBlock Text="Links"
+                            <TextBlock Text="{Binding Texts.Left, Source={x:Static loc:Localizer.Instance}}"
                                        FontSize="14"
                                        FontWeight="SemiBold"
                                        Foreground="{StaticResource PhotoSorterTextBrush}" />
@@ -75,11 +88,11 @@
                                 <TextBlock Grid.Column="0" VerticalAlignment="Center"
                                            Text="{Binding LeftTargetDisplay}"
                                            Foreground="{StaticResource PhotoSorterTextBrush}" />
-                                <Button Grid.Column="1" Content="Ändern">
+                                <Button Grid.Column="1" Content="{Binding Texts.Change, Source={x:Static loc:Localizer.Instance}}">
                                     <Button.Flyout>
                                         <MenuFlyout>
-                                            <MenuItem Header="Papierkorb" Command="{Binding SelectLeftTargetTrashCommand}" />
-                                            <MenuItem Header="Ordner wählen..." Command="{Binding SelectLeftTargetFolderCommand}" />
+                                            <MenuItem Header="{Binding Texts.Trash, Source={x:Static loc:Localizer.Instance}}" Command="{Binding SelectLeftTargetTrashCommand}" />
+                                            <MenuItem Header="{Binding Texts.ChooseFolder, Source={x:Static loc:Localizer.Instance}}" Command="{Binding SelectLeftTargetFolderCommand}" />
                                         </MenuFlyout>
                                     </Button.Flyout>
                                 </Button>
@@ -87,7 +100,7 @@
                         </StackPanel>
 
                         <StackPanel Spacing="4" DataContext="{Binding TargetFolders}" x:DataType="vm:TargetFoldersViewModel">
-                            <TextBlock Text="Rechts"
+                            <TextBlock Text="{Binding Texts.Right, Source={x:Static loc:Localizer.Instance}}"
                                        FontSize="14"
                                        FontWeight="SemiBold"
                                        Foreground="{StaticResource PhotoSorterTextBrush}" />
@@ -95,12 +108,12 @@
                                 <TextBlock Grid.Column="0" VerticalAlignment="Center"
                                            Text="{Binding RightTargetDisplay}"
                                            Foreground="{StaticResource PhotoSorterTextBrush}" />
-                                <Button Grid.Column="1" Content="Ordner wählen..." Command="{Binding SelectRightTargetCommand}" />
+                                <Button Grid.Column="1" Content="{Binding Texts.ChooseFolder, Source={x:Static loc:Localizer.Instance}}" Command="{Binding SelectRightTargetCommand}" />
                             </Grid>
                         </StackPanel>
 
                         <StackPanel Spacing="4" DataContext="{Binding TargetFolders}" x:DataType="vm:TargetFoldersViewModel">
-                            <TextBlock Text="Oben"
+                            <TextBlock Text="{Binding Texts.Up, Source={x:Static loc:Localizer.Instance}}"
                                        FontSize="14"
                                        FontWeight="SemiBold"
                                        Foreground="{StaticResource PhotoSorterTextBrush}" />
@@ -108,12 +121,12 @@
                                 <TextBlock Grid.Column="0" VerticalAlignment="Center"
                                            Text="{Binding UpTargetDisplay}"
                                            Foreground="{StaticResource PhotoSorterTextBrush}" />
-                                <Button Grid.Column="1" Content="Ordner wählen..." Command="{Binding SelectUpTargetCommand}" />
+                                <Button Grid.Column="1" Content="{Binding Texts.ChooseFolder, Source={x:Static loc:Localizer.Instance}}" Command="{Binding SelectUpTargetCommand}" />
                             </Grid>
                         </StackPanel>
 
                         <StackPanel Spacing="4" DataContext="{Binding TargetFolders}" x:DataType="vm:TargetFoldersViewModel">
-                            <TextBlock Text="Unten"
+                            <TextBlock Text="{Binding Texts.Down, Source={x:Static loc:Localizer.Instance}}"
                                        FontSize="14"
                                        FontWeight="SemiBold"
                                        Foreground="{StaticResource PhotoSorterTextBrush}" />
@@ -121,7 +134,7 @@
                                 <TextBlock Grid.Column="0" VerticalAlignment="Center"
                                            Text="{Binding DownTargetDisplay}"
                                            Foreground="{StaticResource PhotoSorterTextBrush}" />
-                                <Button Grid.Column="1" Content="Ordner wählen..." Command="{Binding SelectDownTargetCommand}" />
+                                <Button Grid.Column="1" Content="{Binding Texts.ChooseFolder, Source={x:Static loc:Localizer.Instance}}" Command="{Binding SelectDownTargetCommand}" />
                             </Grid>
                         </StackPanel>
                     </StackPanel>
@@ -137,7 +150,7 @@
                                        FontSize="14"
                                        FontWeight="SemiBold"
                                        Foreground="{StaticResource PhotoSorterTextBrush}" />
-                            <Button Grid.Column="1" Content="Standardwerte" Command="{Binding ResetHotkeysCommand}" />
+                            <Button Grid.Column="1" Content="{Binding Texts.ResetHotkeys, Source={x:Static loc:Localizer.Instance}}" Command="{Binding ResetHotkeysCommand}" />
                         </Grid>
 
                         <ItemsControl ItemsSource="{Binding HotkeyBindings}">
@@ -150,7 +163,7 @@
                                                        Foreground="{StaticResource PhotoSorterTextBrush}" />
                                             <TextBlock Grid.Column="1" VerticalAlignment="Center"
                                                        Margin="0,0,8,0" MinWidth="110" HorizontalAlignment="Right"
-                                                       Text="Drücke eine Taste..."
+                                                       Text="{Binding Texts.PressKey, Source={x:Static loc:Localizer.Instance}}"
                                                        FontStyle="Italic"
                                                        Foreground="{StaticResource PhotoSorterHighlightBrush}"
                                                        IsVisible="{Binding IsCapturing}" />
@@ -159,7 +172,7 @@
                                                        Text="{Binding Chord}"
                                                        Foreground="{StaticResource PhotoSorterAccentBrush}"
                                                        IsVisible="{Binding !IsCapturing}" />
-                                            <Button Grid.Column="2" Content="Ändern" Command="{Binding BeginCaptureCommand}" />
+                                            <Button Grid.Column="2" Content="{Binding Texts.Change, Source={x:Static loc:Localizer.Instance}}" Command="{Binding BeginCaptureCommand}" />
                                         </Grid>
                                         <TextBlock Text="{Binding ConflictMessage}"
                                                    Foreground="OrangeRed"
@@ -174,7 +187,7 @@
             </TabItem>
         </TabControl>
 
-        <Button Grid.Row="2" Content="Schließen" Command="{Binding CloseCommand}" HorizontalAlignment="Right" Margin="0,16,0,0" />
+        <Button Grid.Row="2" Content="{Binding Texts.Close, Source={x:Static loc:Localizer.Instance}}" Command="{Binding CloseCommand}" HorizontalAlignment="Right" Margin="0,16,0,0" />
     </Grid>
 
 </Window>

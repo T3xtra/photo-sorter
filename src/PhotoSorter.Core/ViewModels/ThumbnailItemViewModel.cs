@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using PhotoSorter.Core.Localization;
 using PhotoSorter.Core.Models;
 using PhotoSorter.Core.Services.Abstractions;
 
@@ -31,7 +32,9 @@ public sealed partial class ThumbnailItemViewModel : ViewModelBase
 
     public string FileName => ImageFile.FileName;
 
-    public string ToolTipText => HasError ? $"{FileName} (Bild konnte nicht geladen werden)" : FileName;
+    public string ToolTipText => HasError ? string.Format(Localizer.Instance.Texts.ThumbnailError, FileName) : FileName;
+
+    internal void RefreshToolTip() => OnPropertyChanged(nameof(ToolTipText));
 
     [RelayCommand]
     private void Select()
