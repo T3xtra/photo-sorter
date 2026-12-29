@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
+using PhotoSorter.Core.Localization;
 using PhotoSorter.Core.Models;
 using PhotoSorter.Core.Services.Abstractions;
 using PhotoSorter.Core.Services.Implementations;
@@ -112,6 +113,9 @@ public sealed partial class ImageViewerViewModel : ViewModelBase
     [ObservableProperty]
     private double _swipeOpacity = 1.0;
 
+    /// <summary>Kept to translate a visible error message when the language changes.</summary>
+    private (string FileName, Exception Exception) _lastLoadError;
+
     public ImageViewerViewModel(
         IProjectService projectService,
         IImageCache imageCache,
@@ -135,6 +139,14 @@ public sealed partial class ImageViewerViewModel : ViewModelBase
         // Settings can change live once the Settings window (Phase 15) is open, so this already-
         // constructed singleton needs to pick up "Animationen ein/aus" without a restart.
         settingsService.SettingsChanged += (_, _) => uiDispatcher.Post(() => AnimationsEnabled = settingsService.Current.AnimationsEnabled);
+
+        Localizer.Instance.PropertyChanged += (_, _) =>
+        {
+            if (HasImageLoadError)
+            {
+                ImageLoadErrorMessage = DescribeLoadError(_lastLoadError.FileName, _lastLoadError.Exception);
+            }
+        };
 
         // Proactively reflect any project already loaded (e.g. restored from the auto-save file
         // at startup, Phase 10) rather than only reacting to events from this point forward.
@@ -380,6 +392,7 @@ public sealed partial class ImageViewerViewModel : ViewModelBase
         {
             _logger.LogWarning(ex, "Failed to decode image {Path}.", image.FullPath);
             CurrentImageBytes = null;
+            _lastLoadError = (image.FileName, ex);
             ImageLoadErrorMessage = DescribeLoadError(image.FileName, ex);
             return;
         }
@@ -408,13 +421,13 @@ public sealed partial class ImageViewerViewModel : ViewModelBase
         }
     }
 
-    /// <summary>User-facing (German) explanation for why the current image can't be shown.</summary>
+    /// <summary>User-facing explanation for why the current image can't be shown.</summary>
     private static string DescribeLoadError(string fileName, Exception ex) => ex switch
     {
         System.IO.FileNotFoundException or System.IO.DirectoryNotFoundException =>
-            $"Datei nicht gefunden: {fileName}",
+            string.Format(Localizer.Instance.Texts.FileNotFound, fileName),
         UnauthorizedAccessException =>
-            $"Kein Zugriff auf die Datei: {fileName}",
-        _ => $"Bild konnte nicht geladen werden (beschädigt oder nicht unterstütztes Format): {fileName}",
+            string.Format(Localizer.Instance.Texts.FileAccessDenied, fileName),
+        _ => string.Format(Localizer.Instance.Texts.ImageUnreadable, fileName),
     };
 }

@@ -1,27 +1,31 @@
 using System.Collections.Generic;
+using System.Linq;
+using PhotoSorter.Core.Localization;
 
 namespace PhotoSorter.Core.Models;
 
 /// <summary>
-/// German display names for each <see cref="HotkeyAction"/>, in the order shown in both the
+/// Display names in the current language for each <see cref="HotkeyAction"/>, in the order shown in both the
 /// Hotkeys settings section (<c>SettingsViewModel</c>) and the "Hilfe" shortcuts overview
 /// (<c>ToolbarViewModel</c>) - kept in one place so the two never drift apart.
 /// </summary>
 public static class HotkeyActionDisplayNames
 {
-    public static readonly IReadOnlyList<(HotkeyAction Action, string DisplayName)> Ordered =
+    public static IReadOnlyList<(HotkeyAction Action, string DisplayName)> Ordered =>
     [
-        (HotkeyAction.SortLeft, "Nach links sortieren"),
-        (HotkeyAction.SortRight, "Nach rechts sortieren"),
-        (HotkeyAction.SortUp, "Nach oben sortieren"),
-        (HotkeyAction.SortDown, "Nach unten sortieren"),
-        (HotkeyAction.PreviousImage, "Vorheriges Bild"),
-        (HotkeyAction.NextImage, "Nächstes Bild"),
-        (HotkeyAction.Skip, "Überspringen"),
-        (HotkeyAction.Undo, "Rückgängig"),
-        (HotkeyAction.ToggleFullscreen, "Vollbild umschalten"),
-        (HotkeyAction.ZoomIn, "Vergrößern"),
-        (HotkeyAction.ZoomOut, "Verkleinern"),
-        (HotkeyAction.ResetZoom, "Zoom zurücksetzen"),
+        (HotkeyAction.SortLeft, Localizer.Instance.Texts.SortLeft),
+        (HotkeyAction.SortRight, Localizer.Instance.Texts.SortRight),
+        (HotkeyAction.SortUp, Localizer.Instance.Texts.SortUp),
+        (HotkeyAction.SortDown, Localizer.Instance.Texts.SortDown),
+        (HotkeyAction.PreviousImage, Localizer.Instance.Texts.PreviousImage),
+        (HotkeyAction.NextImage, Localizer.Instance.Texts.NextImage),
+        (HotkeyAction.Skip, Localizer.Instance.Texts.Skip),
+        (HotkeyAction.Undo, Localizer.Instance.Texts.Undo),
+        (HotkeyAction.ToggleFullscreen, Localizer.Instance.Texts.ToggleFullscreen),
+        (HotkeyAction.ZoomIn, Localizer.Instance.Texts.ZoomIn),
+        (HotkeyAction.ZoomOut, Localizer.Instance.Texts.ZoomOut),
+        (HotkeyAction.ResetZoom, Localizer.Instance.Texts.ResetZoom),
     ];
+
+    public static string For(HotkeyAction action) => Ordered.First(entry => entry.Action == action).DisplayName;
 }

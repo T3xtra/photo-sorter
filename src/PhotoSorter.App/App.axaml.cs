@@ -1,10 +1,12 @@
 using System;
+using System.Globalization;
 using System.IO;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using PhotoSorter.Core.Localization;
 using PhotoSorter.Core.Services.Abstractions;
 using PhotoSorter.Core.ViewModels;
 using PhotoSorter.App.Views;
@@ -36,6 +38,7 @@ public partial class App : Application
             // Settings are loaded synchronously-over-async here because no window exists yet
             // to show a loading state, and the read is a small local file.
             settingsService.LoadAsync().GetAwaiter().GetResult();
+            Localizer.Instance.Texts = Localizer.Resolve(settingsService.Current.Language, CultureInfo.CurrentUICulture);
 
             // "Nach Absturz kann die Sitzung vollständig wiederhergestellt werden" (SoftwareDesign.md).
             // Restored unconditionally (not just after a crash): resuming the last session is the

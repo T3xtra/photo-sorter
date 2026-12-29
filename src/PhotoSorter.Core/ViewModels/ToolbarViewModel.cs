@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
+using PhotoSorter.Core.Localization;
 using PhotoSorter.Core.Models;
 using PhotoSorter.Core.Services.Abstractions;
 
@@ -107,7 +108,7 @@ public sealed partial class ToolbarViewModel : ViewModelBase
     private async Task SelectSourceFolderAsync()
     {
         var lastSourceFolder = _settingsService.Current.LastSourceFolders.FirstOrDefault();
-        var folders = await _folderPicker.PickFoldersAsync("Quellordner auswählen", lastSourceFolder);
+        var folders = await _folderPicker.PickFoldersAsync(Localizer.Instance.Texts.PickSourceFolder, lastSourceFolder);
         if (folders.Count == 0)
         {
             return;
@@ -135,20 +136,21 @@ public sealed partial class ToolbarViewModel : ViewModelBase
 
     /// <summary>"Hilfe": current keyboard shortcuts (Roadmap Phase 17 - shown, not hardcoded, since Phase 15 made them rebindable).</summary>
     [RelayCommand]
-    private Task ShowHelpAsync() => _messageDialog.ShowAsync("Hilfe", BuildShortcutOverview());
+    private Task ShowHelpAsync() => _messageDialog.ShowAsync(Localizer.Instance.Texts.Help, BuildShortcutOverview());
 
     private string BuildShortcutOverview()
     {
-        var lines = new List<string> { "Tastenkürzel:", string.Empty };
+        var texts = Localizer.Instance.Texts;
+        var lines = new List<string> { texts.ShortcutsHeading, string.Empty };
         lines.AddRange(HotkeyActionDisplayNames.Ordered.Select(entry =>
         {
             var chord = _hotkeyService.Bindings.TryGetValue(entry.Action, out var bound) ? bound.ToString() : "-";
             return $"{entry.DisplayName}: {chord}";
         }));
         lines.Add(string.Empty);
-        lines.Add("Strg+Z: Rückgängig (zusätzlich zur oben gezeigten Taste)");
+        lines.Add(texts.UndoAliasHint);
         lines.Add(string.Empty);
-        lines.Add("Tastenkürzel lassen sich unter \"Einstellungen\" anpassen.");
+        lines.Add(texts.ShortcutsSettingsHint);
         return string.Join('\n', lines);
     }
 
@@ -181,17 +183,18 @@ public sealed partial class ToolbarViewModel : ViewModelBase
             var result = await _fileMoveService.ApplyAsync(project.Decisions.ToList(), targets);
             _projectService.RemoveAppliedImages(result.SucceededImages);
 
+            var texts = Localizer.Instance.Texts;
+            var movedMessage = string.Format(texts.FilesMoved, result.SucceededImages.Count);
             if (result.Errors.Count > 0)
             {
                 var details = string.Join('\n', result.Errors.Select(e => $"{e.Image.FileName}: {e.Message}"));
                 await _messageDialog.ShowAsync(
-                    "Fehler beim Verschieben",
-                    $"{result.SucceededImages.Count} Datei(en) erfolgreich verschoben.\n" +
-                    $"{result.Errors.Count} Datei(en) fehlgeschlagen:\n{details}");
+                    texts.MoveFailedTitle,
+                    $"{movedMessage}\n{string.Format(texts.FilesFailed, result.Errors.Count)}\n{details}");
             }
             else
             {
-                await _messageDialog.ShowAsync("Fertig", $"{result.SucceededImages.Count} Datei(en) erfolgreich verschoben.");
+                await _messageDialog.ShowAsync(texts.Done, movedMessage);
             }
         }
         finally

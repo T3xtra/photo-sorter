@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using PhotoSorter.Core.Localization;
 using PhotoSorter.Core.Services.Abstractions;
 
 namespace PhotoSorter.Core.ViewModels;
@@ -55,14 +56,15 @@ public sealed partial class StatusBarViewModel : ViewModelBase
         projectService.ProjectChanged += (_, _) => uiDispatcher.Post(ApplyProject);
         projectService.CurrentIndexChanged += (_, _) => uiDispatcher.Post(ApplyProject);
         projectService.DecisionsChanged += (_, _) => uiDispatcher.Post(ApplyProject);
+        Localizer.Instance.PropertyChanged += (_, _) => OnPropertyChanged(nameof(ImagePositionDisplay));
 
         ApplyProject();
     }
 
     /// <summary>Human-readable "current / total" position, e.g. "Bild 127 / 984".</summary>
     public string ImagePositionDisplay => TotalCount == 0
-        ? "Kein Bild geladen"
-        : $"Bild {CurrentIndex} / {TotalCount}";
+        ? Localizer.Instance.Texts.NoImageLoaded
+        : string.Format(Localizer.Instance.Texts.ImagePosition, CurrentIndex, TotalCount);
 
     private void ApplyProject()
     {
