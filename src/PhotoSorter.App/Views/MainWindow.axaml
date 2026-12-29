@@ -13,11 +13,17 @@
         MinHeight="500"
         Title="PhotoSorter">
 
-    <Grid RowDefinitions="Auto,Auto,*,Auto">
-        <views:ToolbarView Grid.Row="0" DataContext="{Binding ToolbarViewModel}" />
-        <views:ThumbnailBarView Grid.Row="1" DataContext="{Binding ThumbnailBarViewModel}" />
-        <views:ImageViewerView Grid.Row="2" DataContext="{Binding ImageViewerViewModel}" />
-        <views:StatusBarView Grid.Row="3" DataContext="{Binding StatusBarViewModel}" />
+    <Grid RowDefinitions="Auto,*,Auto">
+        <!-- Fullscreen leaves only the image and the status bar. -->
+        <StackPanel Grid.Row="0"
+                    IsVisible="{Binding $parent[Window].WindowState,
+                                        Converter={x:Static ObjectConverters.NotEqual},
+                                        ConverterParameter={x:Static WindowState.FullScreen}}">
+            <views:ToolbarView DataContext="{Binding ToolbarViewModel}" />
+            <views:ThumbnailBarView DataContext="{Binding ThumbnailBarViewModel}" />
+        </StackPanel>
+        <views:ImageViewerView Grid.Row="1" DataContext="{Binding ImageViewerViewModel}" />
+        <views:StatusBarView Grid.Row="2" DataContext="{Binding StatusBarViewModel}" />
     </Grid>
 
 </Window>

@@ -77,7 +77,7 @@ herum angezeigt; die Dateien selbst bleiben unverändert.
 |---|---|
 | `src/PhotoSorter.Core` | Models, Services, ViewModels – frei von Avalonia-Abhängigkeiten, daher ohne UI testbar |
 | `src/PhotoSorter.App` | Avalonia-Views, Composition Root, plattformspezifische Service-Implementierungen (Dateidialoge, Papierkorb, UI-Thread-Dispatch) |
-| `tests/PhotoSorter.Tests` | xUnit-Tests für Core (ViewModels, Services, Modelle) mit Fake-Testdoubles |
+| `tests/PhotoSorter.Tests` | xUnit-Tests für Core (ViewModels, Services, Modelle) mit Fake-Testdoubles, dazu Fenstertests ohne Bildschirm (Avalonia.Headless) |
 
 Architektur in Kürze: strikt MVVM (CommunityToolkit.Mvvm), Dependency
 Injection über `Microsoft.Extensions.DependencyInjection`, jede Service-
